@@ -15,6 +15,7 @@ const Ad = require('../models/Ad');
 const Opportunity = require('../models/Opportunity');
 const Appeal = require('../models/Appeal');
 const AuditLog = require('../models/AuditLog');
+const ModApp = require('../models/ModApp');
 const Post_ = require('../models/Post');
 const audit = require('../services/audit');
 const { settle } = require('../services/sports.service');
@@ -41,8 +42,8 @@ router.get('/stats', async (_req, res, next) => {
       User.countDocuments(), User.countDocuments({ createdAt: { $gte: week } }), Post.countDocuments({ status: 'published' }), Post.countDocuments({ createdAt: { $gte: week } }),
       Report.countDocuments({ status: 'open' }), VerificationRequest.countDocuments({ status: 'pending' }), Match.countDocuments(), Prediction.countDocuments(), Message.countDocuments({ createdAt: { $gte: day } }), User.countDocuments({ status: { $ne: 'active' } })
     ]);
-    const [pendingAds, pendingOpps, pendingAppeals, tracks] = await Promise.all([Ad.countDocuments({ status: 'pending' }), Opportunity.countDocuments({ status: 'pending' }), Appeal.countDocuments({ status: 'pending' }), Track.countDocuments({ status: 'published' })]);
-    res.json({ users, newUsers, posts, newPosts, openReports, pendingVerification, matches, predictions, messagesToday, suspended, tracks, pendingAds, pendingOpps, pendingAppeals });
+    const [pendingAds, pendingOpps, pendingAppeals, tracks, apps] = await Promise.all([Ad.countDocuments({ status: 'pending' }), Opportunity.countDocuments({ status: 'pending' }), Appeal.countDocuments({ status: 'pending' }), Track.countDocuments({ status: 'published' }), ModApp.countDocuments({ status: 'published' })]);
+    res.json({ users, newUsers, posts, newPosts, openReports, pendingVerification, matches, predictions, messagesToday, suspended, tracks, pendingAds, pendingOpps, pendingAppeals, apps });
   } catch (e) { next(e); }
 });
 router.get('/reports', async (req, res, next) => {

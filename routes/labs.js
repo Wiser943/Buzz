@@ -1,5 +1,8 @@
 const express = require('express');
 const router = express.Router();
+const auth = require('../middleware/auth');
+const allow = require('../middleware/role');
+const isStaffReq = (req, res, next) => (req.user?.role === 'admin' || req.user?.role === 'moderator' || req.user?.username === 'wiser943') ? next() : allow('moderator', 'admin')(req, res, next);
 
 const LABS = [
   {
@@ -102,7 +105,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/labs - add new lab
-router.post('/', (req, res) => {
+router.post('/', auth, isStaffReq, (req, res) => {
   const { title, category, description, concepts, difficulty, tag } = req.body || {};
   if (!title || !description) return res.status(400).json({ error: 'Title and description required' });
   const id = 'lab-' + Date.now();
@@ -122,7 +125,7 @@ router.post('/', (req, res) => {
 });
 
 // PATCH /api/labs/:id - update lab
-router.patch('/:id', (req, res) => {
+router.patch('/:id', auth, isStaffReq, (req, res) => {
   const idx = LABS.findIndex(l => l.id === req.params.id || l.slug === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Lab not found' });
   const b = req.body || {};
@@ -138,7 +141,7 @@ router.patch('/:id', (req, res) => {
 });
 
 // DELETE /api/labs/:id - remove lab
-router.delete('/:id', (req, res) => {
+router.delete('/:id', auth, isStaffReq, (req, res) => {
   const idx = LABS.findIndex(l => l.id === req.params.id || l.slug === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Lab not found' });
   const removed = LABS.splice(idx, 1);

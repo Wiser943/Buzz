@@ -4,6 +4,7 @@ const User = require('../models/User');
 const Track = require('../models/Track');
 const Community = require('../models/Community');
 const Opportunity = require('../models/Opportunity');
+const ModApp = require('../models/ModApp');
 const { LESSONS } = require('./learn');
 const { LABS } = require('./labs');
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -11,7 +12,7 @@ const U = 'username displayName avatarUrl isVerified';
 router.get('/', async (req, res, next) => {
   try {
     const q = String(req.query.q || '').trim().slice(0, 60);
-    if (q.length < 2) return res.json({ lessons: [], labs: [], users: [], posts: [], tracks: [], communities: [], opportunities: [] });
+    if (q.length < 2) return res.json({ lessons: [], labs: [], apps: [], users: [], posts: [], tracks: [], communities: [], opportunities: [] });
     const term = q.toLowerCase();
     const re = new RegExp(esc(q.replace(/^#/, '')), 'i');
 
@@ -30,9 +31,10 @@ router.get('/', async (req, res, next) => {
       l.category.toLowerCase().includes(term)
     ).slice(0, 10);
 
-    let users = [], posts = [], tracks = [], communities = [], opportunities = [];
+    let apps = [], users = [], posts = [], tracks = [], communities = [], opportunities = [];
     try {
-      [users, posts, tracks, communities, opportunities] = await Promise.all([
+      [apps, users, posts, tracks, communities, opportunities] = await Promise.all([
+        ModApp.find({ status: 'published', $or: [{ title: re }, { description: re }, { category: re }, { modFeatures: re }] }).sort({ downloadsCount: -1 }).limit(10),
         User.find({ status: 'active', $or: [{ username: re }, { displayName: re }] }).limit(10).select(U),
         Post.find({ status: 'published', visibility: 'public', text: re }).sort({ _id: -1 }).limit(15).populate('author', U),
         Track.find({ status: 'published', $or: [{ title: re }, { genre: re }] }).sort({ plays: -1 }).limit(10).populate('owner', U),
@@ -43,7 +45,7 @@ router.get('/', async (req, res, next) => {
       // If DB is offline, return what we have
     }
 
-    res.json({ lessons, labs, users, posts, tracks, communities, opportunities });
+    res.json({ lessons, labs, apps, users, posts, tracks, communities, opportunities });
   } catch (e) { next(e); }
 });
 module.exports = router;

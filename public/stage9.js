@@ -8,10 +8,10 @@ async function api(url, method = 'GET', body) {
 const needLogin = () => token() || (authOpen('login'), false);
 const when = d => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const errBox = (el, e) => { el.innerHTML = `<div class="feed-empty">${esc(e.message)}</div>`; };
-const isStaff = () => true;
+const isStaff = () => ['admin', 'moderator'].includes(meUser?.role) || meUser?.username === 'wiser943';
 
-/* role-aware nav + unread badges */
-function syncRole() { const n = $('#adminNav'); if (n) n.style.display = 'flex'; }
+/* unread badges */
+function syncRole() {}
 const _loadMe = loadMe; loadMe = async function () { const d = await _loadMe(); syncRole(); return d; };
 function setBadge(sel, n) { document.querySelectorAll(sel).forEach(el => { el.dataset.badge = n; }); }
 async function updateBadges() {
@@ -167,16 +167,6 @@ screens.chat = {
     try { await pull(true); } catch (e) { errBox(log, e); return; }
     window.__chatPull = () => pull().catch(() => {});
     timer = setInterval(() => { if (window.__chat !== u || currentView !== 'chat') { clearInterval(timer); return; } pull().catch(() => {}); updateBadges(); }, 4000);
-  }
-};
-
-/* ---------- Admin dashboard ---------- */
-screens.admin = {
-  html() {
-    return typeof window.__adminHtml === 'function' ? window.__adminHtml() : `<div class="x-head"><h1>Admin</h1></div><div class="feed-loading">Loading Admin Console…</div>`;
-  },
-  wire() {
-    if (typeof window.__adminWire === 'function') return window.__adminWire();
   }
 };
 

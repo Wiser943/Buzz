@@ -44,10 +44,12 @@ app.use('/api/ads', require('./routes/ads'));
 app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/learn', require('./routes/learn'));
 app.use('/api/labs', require('./routes/labs'));
+app.use('/api/apps', require('./routes/apps'));
 app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(err.status || 500).json({ error: 'Unexpected server error.' });
 });
+app.get(['/admin', '/admin/*'], (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 if (process.env.MONGODB_URI) {
   connectDatabase().then(async () => {

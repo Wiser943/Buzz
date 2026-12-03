@@ -1,0 +1,343 @@
+/* ===== Buzzer Modded Apps & Games Storefront ===== */
+(() => {
+  'use strict';
+
+  let allApps = [];
+  let activeCat = 'All';
+  let searchQuery = '';
+
+  const fmtDownloads = n => {
+    const num = Number(n || 0);
+    if (num >= 1e6) return (num / 1e6).toFixed(1) + 'M';
+    if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+    return String(num);
+  };
+
+  async function triggerAppDownload(appId, btnEl, countEl) {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.dataset.orig = btnEl.innerHTML;
+      btnEl.innerHTML = `${ico('loader-2', 'spin')} Starting…`;
+      refreshIcons();
+    }
+    try {
+      const res = await fetch(`/api/apps/${encodeURIComponent(appId)}/download`, { method: 'POST' });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Download failed');
+      if (countEl) countEl.textContent = fmtDownloads(d.downloadsCount);
+      const item = allApps.find(a => a._id === appId || a.slug === appId);
+      if (item) item.downloadsCount = d.downloadsCount;
+
+      const url = d.downloadUrl;
+      if (url.startsWith('/uploads/')) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+      notify('Download started!');
+    } catch (e) {
+      notify(e.message || 'Could not start download');
+    } finally {
+      if (btnEl && btnEl.dataset.orig) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = btnEl.dataset.orig;
+        refreshIcons();
+      }
+    }
+  }
+
+  function renderAppCard(app) {
+    const features = (app.modFeatures || []).slice(0, 3);
+    const idOrSlug = app.slug || app._id;
+    return `
+      <article class="app-card" data-app-open="${esc(idOrSlug)}">
+        <div class="app-card-top">
+          <img class="app-logo" src="${esc(app.logoUrl || '/icon-192.png')}" alt="${esc(app.title)}" loading="lazy" onerror="this.src='/icon-192.png'">
+          <div class="app-head-meta">
+            <div class="app-title-row">
+              <h3>${esc(app.title)}</h3>
+              <span class="mod-badge">MOD</span>
+            </div>
+            <div class="app-sub-row">
+              <span>${esc(app.developer || 'Modded Release')}</span>
+              <span>•</span>
+              <span class="app-cat-text">${esc(app.category)}</span>
+            </div>
+            <div class="app-stats-pills">
+              <span>${ico('tag')} ${esc(app.version || 'v1.0')}</span>
+              <span>${ico('hard-drive')} ${esc(app.fileSize || 'Varies')}</span>
+              <span>${ico('download')} <em data-dl-count="${esc(app._id)}">${fmtDownloads(app.downloadsCount)}</em></span>
+            </div>
+          </div>
+        </div>
+
+        ${features.length ? `
+          <div class="app-features-chips">
+            ${features.map(f => `<span>${ico('check')} ${esc(f)}</span>`).join('')}
+          </div>
+        ` : `<p class="app-short-desc">${esc((app.description || '').slice(0, 110))}</p>`}
+
+        <div class="app-card-actions">
+          <button type="button" class="outline-btn app-btn-details" data-app-open="${esc(idOrSlug)}">${ico('info')} Details</button>
+          <button type="button" class="stem-btn-primary app-btn-dl" data-app-dl="${esc(app._id)}">${ico('download')} Download</button>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderFeaturedBanner(featuredApps) {
+    if (!featuredApps.length) return '';
+    const app = featuredApps[0];
+    const idOrSlug = app.slug || app._id;
+    return `
+      <div class="apps-featured-banner" data-app-open="${esc(idOrSlug)}">
+        <div class="afb-left">
+          <span class="stem-pill-badge green-pill">${ico('sparkles')} Featured Mod</span>
+          <div class="afb-head">
+            <img class="afb-logo" src="${esc(app.logoUrl || '/icon-192.png')}" alt="${esc(app.title)}" onerror="this.src='/icon-192.png'">
+            <div>
+              <h2>${esc(app.title)}</h2>
+              <p>${esc(app.category)} · ${esc(app.platform || 'Android APK')} · ${esc(app.version)} · ${esc(app.fileSize)}</p>
+            </div>
+          </div>
+          ${(app.modFeatures || []).length ? `
+            <div class="app-features-chips">
+              ${app.modFeatures.slice(0, 4).map(f => `<span>${ico('check')} ${esc(f)}</span>`).join('')}
+            </div>
+          ` : ''}
+          <div class="afb-actions">
+            <button type="button" class="stem-btn-glow" data-app-dl="${esc(app._id)}">${ico('download')} Download MOD (${esc(app.fileSize)})</button>
+            <button type="button" class="outline-btn" data-app-open="${esc(idOrSlug)}">View Screenshots</button>
+          </div>
+        </div>
+        ${(app.screenshots || []).length ? `
+          <div class="afb-shots">
+            ${app.screenshots.slice(0, 2).map(s => `<img src="${esc(s)}" alt="Screenshot" loading="lazy">`).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  window.__renderAppCard = renderAppCard;
+
+  screens.apps = {
+    html() {
+      const cats = ['All', 'Games', 'Sports', 'Action', 'Arcade', 'Racing', 'Entertainment', 'Tools', 'Productivity', 'Education'];
+      return `
+        <div class="apps-page">
+          <div class="stem-hero-header">
+            <div class="stem-badge-row">
+              <span class="stem-pill-badge">${ico('smartphone')} Modded Apps Hub</span>
+              <span class="stem-pill-badge muted-pill">Direct Downloads</span>
+            </div>
+            <h1 class="stem-main-title">Modded Apps &amp; Games</h1>
+            <p class="stem-lead">Browse curated modded games, unlocked utilities, and ad-free apps with screenshots, mod changelogs, and direct download links.</p>
+
+            <div class="apps-search-wrap">
+              ${ico('search')}
+              <input id="appsSearchInput" value="${esc(searchQuery)}" placeholder="Search games, modded apps, or features…" autocomplete="off">
+            </div>
+
+            <div class="stem-filter-chips" id="appsCatBar">
+              ${cats.map(c => `<button class="stem-chip ${activeCat === c ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}
+            </div>
+          </div>
+
+          <div id="appsFeaturedHost"></div>
+          <div id="appsGrid" class="apps-grid">
+            <div class="feed-loading">Loading modded apps…</div>
+          </div>
+        </div>
+      `;
+    },
+    async wire() {
+      const grid = $('#appsGrid');
+      const featHost = $('#appsFeaturedHost');
+      const searchIn = $('#appsSearchInput');
+
+      function paint() {
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = allApps.filter(a => {
+          const catOk = activeCat === 'All' || (a.category || '').toLowerCase() === activeCat.toLowerCase();
+          if (!catOk) return false;
+          if (!q) return true;
+          return (
+            (a.title || '').toLowerCase().includes(q) ||
+            (a.description || '').toLowerCase().includes(q) ||
+            (a.developer || '').toLowerCase().includes(q) ||
+            (a.modFeatures || []).some(f => f.toLowerCase().includes(q))
+          );
+        });
+
+        const showFeat = !q && activeCat === 'All' ? allApps.filter(a => a.featured) : [];
+        featHost.innerHTML = renderFeaturedBanner(showFeat);
+
+        grid.innerHTML = filtered.length
+          ? filtered.map(renderAppCard).join('')
+          : `<div class="feed-empty" style="grid-column:1/-1">No modded apps match your filter yet. Check back soon!</div>`;
+
+        wireAppInteractions(document.querySelector('.apps-page'));
+        refreshIcons();
+      }
+
+      document.querySelectorAll('#appsCatBar .stem-chip').forEach(btn => {
+        btn.onclick = () => {
+          activeCat = btn.dataset.cat;
+          document.querySelectorAll('#appsCatBar .stem-chip').forEach(b => b.classList.toggle('active', b === btn));
+          paint();
+        };
+      });
+
+      searchIn.oninput = () => {
+        searchQuery = searchIn.value;
+        paint();
+      };
+
+      try {
+        const res = await fetch('/api/apps');
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Failed to load apps');
+        allApps = d.apps || [];
+        paint();
+      } catch (e) {
+        grid.innerHTML = `<div class="feed-empty" style="grid-column:1/-1">${esc(e.message)}</div>`;
+      }
+    }
+  };
+
+  function wireAppInteractions(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-app-dl]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation();
+        const id = btn.dataset.appDl;
+        const countEl = container.querySelector(`[data-dl-count="${id}"]`);
+        triggerAppDownload(id, btn, countEl);
+      };
+    });
+    container.querySelectorAll('[data-app-open]').forEach(el => {
+      el.onclick = e => {
+        if (e.target.closest('[data-app-dl]')) return;
+        render('appDetail', el.dataset.appOpen);
+      };
+    });
+  }
+
+  screens.appDetail = {
+    html() {
+      return `
+        <div class="sub-head">
+          <button class="round bare" id="backApps">${ico('arrow-left')}</button>
+          <span class="sub-title-truncate" id="appDetailHeadTitle">Mod App Details</span>
+          <button class="round bare" id="shareAppBtn">${ico('share-2')}</button>
+        </div>
+        <div id="appDetailBody"><div class="feed-loading">Loading app details…</div></div>
+      `;
+    },
+    async wire(idOrSlug) {
+      $('#backApps').onclick = () => render('apps');
+      const body = $('#appDetailBody');
+      try {
+        const res = await fetch('/api/apps/' + encodeURIComponent(idOrSlug));
+        const d = await res.json();
+        if (!res.ok || !d.app) throw new Error(d.error || 'App not found');
+        const app = d.app;
+        $('#appDetailHeadTitle').textContent = app.title;
+
+        $('#shareAppBtn').onclick = () => {
+          const url = location.origin + '/apps/' + encodeURIComponent(app.slug || app._id);
+          if (navigator.share) navigator.share({ title: app.title, url }).catch(() => {});
+          else navigator.clipboard?.writeText(url).then(() => notify('App link copied!'));
+        };
+
+        const related = allApps.filter(a => a._id !== app._id && a.category === app.category).slice(0, 4);
+
+        body.innerHTML = `
+          <div class="app-detail-wrap">
+            <div class="app-detail-hero">
+              <img class="app-detail-logo" src="${esc(app.logoUrl || '/icon-192.png')}" alt="${esc(app.title)}" onerror="this.src='/icon-192.png'">
+              <div class="app-detail-info">
+                <div class="app-title-row">
+                  <h1>${esc(app.title)}</h1>
+                  <span class="mod-badge">MOD</span>
+                </div>
+                <p class="app-dev-line">${esc(app.developer || 'Modded Release')}${app.packageName ? ` · <code>${esc(app.packageName)}</code>` : ''}</p>
+                <div class="app-meta-grid">
+                  <div><small>Version</small><b>${esc(app.version || 'v1.0')}</b></div>
+                  <div><small>Size</small><b>${esc(app.fileSize || 'Varies')}</b></div>
+                  <div><small>Platform</small><b>${esc(app.platform || 'Android APK')}</b></div>
+                  <div><small>Downloads</small><b id="detailDlCount">${fmtDownloads(app.downloadsCount)}</b></div>
+                  <div><small>Rating</small><b>★ ${Number(app.rating || 4.8).toFixed(1)}</b></div>
+                </div>
+              </div>
+              <div class="app-detail-cta">
+                <button class="stem-btn-glow full-w" id="detailDownloadBtn">${ico('download')} Download ${esc(app.platform || 'APK')} (${esc(app.fileSize || 'MOD')})</button>
+              </div>
+            </div>
+
+            ${(app.modFeatures || []).length ? `
+              <section class="app-detail-card">
+                <h3>${ico('sparkles')} Mod Features</h3>
+                <ul class="app-mod-list">
+                  ${app.modFeatures.map(f => `<li>${ico('check-circle-2')} <span>${esc(f)}</span></li>`).join('')}
+                </ul>
+              </section>
+            ` : ''}
+
+            ${(app.screenshots || []).length ? `
+              <section class="app-detail-card">
+                <h3>${ico('images')} Game Screenshots</h3>
+                <div class="app-screenshots-strip">
+                  ${app.screenshots.map(src => `<img class="app-shot-img" src="${esc(src)}" alt="Screenshot" loading="lazy">`).join('')}
+                </div>
+              </section>
+            ` : ''}
+
+            <section class="app-detail-card">
+              <h3>${ico('file-text')} About &amp; Install Guide</h3>
+              <div class="app-desc-body">${esc(app.description || 'Verified modded release ready for download.')}</div>
+            </section>
+
+            ${related.length ? `
+              <section class="app-detail-related">
+                <div class="sec-head"><b>More in ${esc(app.category)}</b></div>
+                <div class="apps-grid">${related.map(renderAppCard).join('')}</div>
+              </section>
+            ` : ''}
+          </div>
+        `;
+
+        $('#detailDownloadBtn').onclick = () => {
+          triggerAppDownload(app._id, $('#detailDownloadBtn'), $('#detailDlCount'));
+        };
+        body.querySelectorAll('.app-shot-img').forEach(img => {
+          img.onclick = () => openLightbox(img.src);
+        });
+        wireAppInteractions(body);
+        refreshIcons();
+      } catch (e) {
+        body.innerHTML = `<div class="feed-empty">${esc(e.message)}</div>`;
+      }
+    }
+  };
+
+  // Register routes
+  if (typeof ROUTES !== 'undefined') {
+    ROUTES.apps = '/apps';
+  }
+  if (typeof DYN !== 'undefined') {
+    DYN.push([/^\/apps\/([^/]+)$/, 'appDetail', a => '/apps/' + encodeURIComponent(a)]);
+  }
+
+  // Ensure direct page loads/refreshes to /apps, /learn, /labs work immediately after all scripts register
+  const p = location.pathname.replace(/\/+$/, '');
+  if (/^\/(apps|learn|labs)(\/|$)/.test(p) && typeof fromLocation === 'function') {
+    fromLocation();
+  }
+})();

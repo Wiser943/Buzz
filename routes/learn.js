@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const rateLimit = require('../middleware/rateLimit');
+const auth = require('../middleware/auth');
+const allow = require('../middleware/role');
+const isStaffReq = (req, res, next) => (req.user?.role === 'admin' || req.user?.role === 'moderator' || req.user?.username === 'wiser943') ? next() : allow('moderator', 'admin')(req, res, next);
 
 // Rich curriculum covering High School Sciences + Foundational AI & Computing
 const LESSONS = [
@@ -311,7 +313,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/learn - Create new lesson
-router.post('/', (req, res) => {
+router.post('/', auth, isStaffReq, (req, res) => {
   const { title, category, level, readTime, summary, content, quiz, labId } = req.body || {};
   if (!title || !category || !content) {
     return res.status(400).json({ error: 'Title, category, and content are required.' });
@@ -335,7 +337,7 @@ router.post('/', (req, res) => {
 });
 
 // PUT /api/learn/:id - Update lesson
-router.put('/:id', (req, res) => {
+router.put('/:id', auth, isStaffReq, (req, res) => {
   const idx = LESSONS.findIndex(l => l.id === req.params.id || l.slug === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Lesson not found' });
   const b = req.body || {};
@@ -354,7 +356,7 @@ router.put('/:id', (req, res) => {
 });
 
 // DELETE /api/learn/:id - Delete lesson
-router.delete('/:id', (req, res) => {
+router.delete('/:id', auth, isStaffReq, (req, res) => {
   const idx = LESSONS.findIndex(l => l.id === req.params.id || l.slug === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Lesson not found' });
   const removed = LESSONS.splice(idx, 1);
