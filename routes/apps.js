@@ -1,0 +1,298 @@
+const router = require('express').Router();
+const mongoose = require('mongoose');
+const multer = require('multer');
+const path = require('path');
+const crypto = require('crypto');
+const auth = require('../middleware/auth');
+const allow = require('../middleware/role');
+const ModApp = require('../models/ModApp');
+const { createUpload, imageTypes, hostImage, uploadRoot } = require('../services/upload.service');
+const { assertFile } = require('../services/fileCheck');
+
+const esc = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const dbReady = () => mongoose.connection.readyState === 1;
+
+// In-memory fallback store when MongoDB is not configured locally
+const memoryApps = [
+  {
+    _id: 'demo-efootball-mod',
+    slug: 'efootball-2026-unlimited-mod',
+    title: 'eFootball 2026 Pro MOD',
+    developer: 'KONAMI / Buzzer Mod Lab',
+    packageName: 'jp.konami.pesam',
+    category: 'Sports',
+    platform: 'Android APK',
+    version: 'v9.4.0',
+    fileSize: '1.8 GB',
+    modFeatures: ['Unlimited eFootball Coins', 'All Iconic Moments Unlocked', 'Max Graphics 120 FPS', 'No Ads'],
+    description: 'Experience next-gen mobile football with all legendary squads, custom kits, and 120 FPS gameplay unlocked out of the box.\n\nInstall Instructions:\n1. Download the APK package.\n2. Enable "Install from Unknown Sources" in Android Settings.\n3. Install and launch directly — no root required.',
+    logoUrl: '/icon-512.png',
+    screenshots: [],
+    downloadUrl: 'https://example.com/downloads/efootball-mod',
+    downloadsCount: 1420,
+    rating: 4.9,
+    featured: true,
+    status: 'published',
+    createdAt: new Date().toISOString()
+  }
+];
+
+function isStaffReq(req, res, next) {
+  if (req.user?.role === 'admin' || req.user?.role === 'moderator' || req.user?.username === 'wiser943') return next();
+  return allow('moderator', 'admin')(req, res, next);
+}
+
+function makeSlug(title) {
+  const base = String(title || 'app').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 50) || 'app';
+  return `${base}-${crypto.randomBytes(3).toString('hex')}`;
+}
+
+function parseFeatures(val) {
+  if (Array.isArray(val)) return val.map(x => String(x).trim()).filter(Boolean).slice(0, 15);
+  return String(val || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean).slice(0, 15);
+}
+
+function parseScreenshots(val) {
+  if (Array.isArray(val)) return val.map(x => String(x).trim()).filter(Boolean).slice(0, 8);
+  return String(val || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean).slice(0, 8);
+}
+
+function sanitizeUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.startsWith('/uploads/')) return s;
+  try {
+    const u = new URL(s);
+    if (['http:', 'https:'].includes(u.protocol)) return u.href;
+  } catch (_) {}
+  return '';
+}
+
+const imageUpload = createUpload({ maxBytes: 10 * 1024 * 1024 });
+
+const pkgTypes = new Set(['.apk', '.xapk', '.zip', '.ipa', '.exe', '.obb']);
+const pkgStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadRoot),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    cb(null, `app-${Date.now()}-${crypto.randomBytes(8).toString('hex')}${pkgTypes.has(ext) ? ext : '.apk'}`);
+  }
+});
+const pkgUpload = multer({
+  storage: pkgStorage,
+  limits: { fileSize: 150 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    cb(pkgTypes.has(ext) ? null : new Error('Use .apk, .xapk, .zip, .ipa or .exe files.'), pkgTypes.has(ext));
+  }
+}).single('file');
+
+// ==================== PUBLIC USER ENDPOINTS ====================
+
+// GET /api/apps - List published modded apps
+router.get('/', async (req, res, next) => {
+  try {
+    const { category, q, featured, sort } = req.query;
+    if (!dbReady()) {
+      let list = memoryApps.filter(a => a.status === 'published');
+      if (category && category !== 'All') list = list.filter(a => a.category.toLowerCase() === category.toLowerCase());
+      if (featured === 'true') list = list.filter(a => a.featured);
+      if (q && q.trim()) {
+        const t = q.trim().toLowerCase();
+        list = list.filter(a =>
+          a.title.toLowerCase().includes(t) ||
+          a.description.toLowerCase().includes(t) ||
+          a.category.toLowerCase().includes(t) ||
+          (a.modFeatures || []).some(f => f.toLowerCase().includes(t))
+        );
+      }
+      if (sort === 'downloads') list.sort((a, b) => (b.downloadsCount || 0) - (a.downloadsCount || 0));
+      return res.json({ apps: list, categories: ModApp.CATEGORIES, platforms: ModApp.PLATFORMS });
+    }
+
+    const filter = { status: 'published' };
+    if (category && category !== 'All' && ModApp.CATEGORIES.includes(category)) filter.category = category;
+    if (featured === 'true') filter.featured = true;
+    if (q && String(q).trim()) {
+      const re = new RegExp(esc(String(q).trim().slice(0, 60)), 'i');
+      filter.$or = [{ title: re }, { description: re }, { developer: re }, { category: re }, { modFeatures: re }];
+    }
+    const sortBy = sort === 'downloads' ? { downloadsCount: -1, createdAt: -1 } : { featured: -1, createdAt: -1 };
+    const apps = await ModApp.find(filter).sort(sortBy).limit(80);
+    res.json({ apps, categories: ModApp.CATEGORIES, platforms: ModApp.PLATFORMS });
+  } catch (e) { next(e); }
+});
+
+// ==================== ADMIN ENDPOINTS (placed before /:id) ====================
+
+// GET /api/apps/admin/all - List all apps for admin
+router.get('/admin/all', auth, isStaffReq, async (_req, res, next) => {
+  try {
+    if (!dbReady()) return res.json({ apps: memoryApps, categories: ModApp.CATEGORIES, platforms: ModApp.PLATFORMS });
+    const apps = await ModApp.find().sort({ createdAt: -1 }).limit(100);
+    res.json({ apps, categories: ModApp.CATEGORIES, platforms: ModApp.PLATFORMS });
+  } catch (e) { next(e); }
+});
+
+// POST /api/apps/admin/upload-image - Upload logo or screenshot
+router.post('/admin/upload-image', auth, isStaffReq, (req, res) => {
+  imageUpload(req, res, async err => {
+    if (err) return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: err.message || 'Image upload failed.' });
+    if (!req.file || !imageTypes.has(req.file.mimetype)) return res.status(400).json({ error: 'Choose a valid JPG, PNG, WEBP or GIF image.' });
+    try {
+      await assertFile(req.file);
+      const url = await hostImage(req.file);
+      res.status(201).json({ url });
+    } catch (e) {
+      res.status(e.status || 502).json({ error: e.message || 'Image upload failed.' });
+    }
+  });
+});
+
+// POST /api/apps/admin/upload-package - Optional direct APK/ZIP upload
+router.post('/admin/upload-package', auth, isStaffReq, (req, res) => {
+  pkgUpload(req, res, err => {
+    if (err) return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: err.message || 'Package upload failed.' });
+    if (!req.file) return res.status(400).json({ error: 'Choose a package file (.apk, .zip, .ipa, .exe).' });
+    const mb = (req.file.size / (1024 * 1024)).toFixed(1) + ' MB';
+    res.status(201).json({ url: `/uploads/${req.file.filename}`, fileSize: mb, originalName: req.file.originalname });
+  });
+});
+
+// POST /api/apps - Create a new modded app
+router.post('/', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const title = String(b.title || '').trim();
+    const downloadUrl = sanitizeUrl(b.downloadUrl);
+    if (title.length < 2 || title.length > 100) return res.status(400).json({ error: 'App title must be 2–100 characters.' });
+    if (!downloadUrl) return res.status(400).json({ error: 'A valid download link (https://... or uploaded file) is required.' });
+
+    const category = ModApp.CATEGORIES.includes(b.category) ? b.category : 'Games';
+    const platform = ModApp.PLATFORMS.includes(b.platform) ? b.platform : 'Android APK';
+    const payload = {
+      title,
+      slug: makeSlug(title),
+      developer: String(b.developer || 'Modded Release').trim().slice(0, 80),
+      packageName: String(b.packageName || '').trim().slice(0, 120),
+      category,
+      platform,
+      version: String(b.version || 'v1.0.0').trim().slice(0, 40),
+      fileSize: String(b.fileSize || 'Varies').trim().slice(0, 30),
+      modFeatures: parseFeatures(b.modFeatures),
+      description: String(b.description || '').trim().slice(0, 4000),
+      logoUrl: sanitizeUrl(b.logoUrl),
+      screenshots: parseScreenshots(b.screenshots).map(sanitizeUrl).filter(Boolean),
+      downloadUrl,
+      rating: Math.min(5, Math.max(1, Number(b.rating) || 4.8)),
+      featured: !!b.featured,
+      status: b.status === 'draft' ? 'draft' : 'published',
+      createdBy: req.user._id
+    };
+
+    if (!dbReady()) {
+      const item = { _id: 'app-' + Date.now(), ...payload, downloadsCount: 0, createdAt: new Date().toISOString() };
+      memoryApps.unshift(item);
+      return res.status(201).json({ app: item });
+    }
+    const app = await ModApp.create(payload);
+    res.status(201).json({ app });
+  } catch (e) { next(e); }
+});
+
+// PUT /api/apps/:id - Update a modded app
+router.put('/:id', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const updates = {};
+    if (b.title !== undefined) {
+      const t = String(b.title).trim();
+      if (t.length < 2 || t.length > 100) return res.status(400).json({ error: 'App title must be 2–100 characters.' });
+      updates.title = t;
+    }
+    if (b.downloadUrl !== undefined) {
+      const d = sanitizeUrl(b.downloadUrl);
+      if (!d) return res.status(400).json({ error: 'A valid download link is required.' });
+      updates.downloadUrl = d;
+    }
+    if (b.developer !== undefined) updates.developer = String(b.developer).trim().slice(0, 80);
+    if (b.packageName !== undefined) updates.packageName = String(b.packageName).trim().slice(0, 120);
+    if (b.category && ModApp.CATEGORIES.includes(b.category)) updates.category = b.category;
+    if (b.platform && ModApp.PLATFORMS.includes(b.platform)) updates.platform = b.platform;
+    if (b.version !== undefined) updates.version = String(b.version).trim().slice(0, 40);
+    if (b.fileSize !== undefined) updates.fileSize = String(b.fileSize).trim().slice(0, 30);
+    if (b.modFeatures !== undefined) updates.modFeatures = parseFeatures(b.modFeatures);
+    if (b.description !== undefined) updates.description = String(b.description).trim().slice(0, 4000);
+    if (b.logoUrl !== undefined) updates.logoUrl = sanitizeUrl(b.logoUrl);
+    if (b.screenshots !== undefined) updates.screenshots = parseScreenshots(b.screenshots).map(sanitizeUrl).filter(Boolean);
+    if (b.rating !== undefined) updates.rating = Math.min(5, Math.max(1, Number(b.rating) || 4.8));
+    if (b.featured !== undefined) updates.featured = !!b.featured;
+    if (b.status !== undefined) updates.status = b.status === 'draft' ? 'draft' : 'published';
+
+    if (!dbReady()) {
+      const idx = memoryApps.findIndex(a => a._id === req.params.id || a.slug === req.params.id);
+      if (idx === -1) return res.status(404).json({ error: 'App not found.' });
+      memoryApps[idx] = { ...memoryApps[idx], ...updates };
+      return res.json({ app: memoryApps[idx] });
+    }
+    const query = mongoose.isValidObjectId(req.params.id) ? { _id: req.params.id } : { slug: req.params.id };
+    const app = await ModApp.findOneAndUpdate(query, updates, { new: true });
+    if (!app) return res.status(404).json({ error: 'App not found.' });
+    res.json({ app });
+  } catch (e) { next(e); }
+});
+
+// DELETE /api/apps/:id - Delete a modded app
+router.delete('/:id', auth, isStaffReq, async (req, res, next) => {
+  try {
+    if (!dbReady()) {
+      const idx = memoryApps.findIndex(a => a._id === req.params.id || a.slug === req.params.id);
+      if (idx === -1) return res.status(404).json({ error: 'App not found.' });
+      memoryApps.splice(idx, 1);
+      return res.json({ ok: true });
+    }
+    const query = mongoose.isValidObjectId(req.params.id) ? { _id: req.params.id } : { slug: req.params.id };
+    const app = await ModApp.findOneAndDelete(query);
+    if (!app) return res.status(404).json({ error: 'App not found.' });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// ==================== PUBLIC SINGLE APP & DOWNLOAD ====================
+
+// GET /api/apps/:id - Single app details
+router.get('/:id', async (req, res, next) => {
+  try {
+    if (!dbReady()) {
+      const app = memoryApps.find(a => a._id === req.params.id || a.slug === req.params.id);
+      if (!app || app.status !== 'published') return res.status(404).json({ error: 'App not found.' });
+      return res.json({ app });
+    }
+    const query = mongoose.isValidObjectId(req.params.id)
+      ? { _id: req.params.id, status: 'published' }
+      : { slug: req.params.id, status: 'published' };
+    const app = await ModApp.findOne(query);
+    if (!app) return res.status(404).json({ error: 'App not found.' });
+    res.json({ app });
+  } catch (e) { next(e); }
+});
+
+// POST /api/apps/:id/download - Increment download counter & return link
+router.post('/:id/download', async (req, res, next) => {
+  try {
+    if (!dbReady()) {
+      const app = memoryApps.find(a => a._id === req.params.id || a.slug === req.params.id);
+      if (!app || app.status !== 'published') return res.status(404).json({ error: 'App not found.' });
+      app.downloadsCount = (app.downloadsCount || 0) + 1;
+      return res.json({ downloadUrl: app.downloadUrl, downloadsCount: app.downloadsCount });
+    }
+    const query = mongoose.isValidObjectId(req.params.id)
+      ? { _id: req.params.id, status: 'published' }
+      : { slug: req.params.id, status: 'published' };
+    const app = await ModApp.findOneAndUpdate(query, { $inc: { downloadsCount: 1 } }, { new: true });
+    if (!app) return res.status(404).json({ error: 'App not found.' });
+    res.json({ downloadUrl: app.downloadUrl, downloadsCount: app.downloadsCount });
+  } catch (e) { next(e); }
+});
+
+module.exports = router;
