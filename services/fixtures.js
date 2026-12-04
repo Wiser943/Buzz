@@ -4,6 +4,7 @@ const Match = require('../models/Match');
 const { settle } = require('./sports.service');
 let last = 0, running = false;
 const iso = t => new Date(t).toISOString().slice(0, 10);
+const crest = u => { const s = String(u || '').trim(); return /^https:\/\//i.test(s) ? s.slice(0, 400) : ''; };
 const num = v => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
 async function sync(force = false) {
   const key = process.env.FOOTBALL_DATA_API_KEY;
@@ -24,9 +25,12 @@ async function sync(force = false) {
       const id = String(m.id); let doc = await Match.findOne({ externalId: id });
       if (!doc) {
         if (created >= 60) continue;
-        await Match.create({ externalId: id, source: 'football-data', league: String(m.competition?.name || '').slice(0, 80), home: String(m.homeTeam.shortName || m.homeTeam.name).slice(0, 60), away: String(m.awayTeam.shortName || m.awayTeam.name).slice(0, 60), kickoff: new Date(m.utcDate), status: finished && h != null && a != null ? 'finished' : 'upcoming', homeScore: finished ? h : null, awayScore: finished ? a : null });
+        await Match.create({ externalId: id, source: 'football-data', league: String(m.competition?.name || '').slice(0, 80), home: String(m.homeTeam.shortName || m.homeTeam.name).slice(0, 60), away: String(m.awayTeam.shortName || m.awayTeam.name).slice(0, 60), kickoff: new Date(m.utcDate), status: finished && h != null && a != null ? 'finished' : 'upcoming', homeScore: finished ? h : null, awayScore: finished ? a : null, homeCrest: crest(m.homeTeam.crest), awayCrest: crest(m.awayTeam.crest) });
         created++; continue;
       }
+      // matches saved before crests existed get them on the next sync
+      const hc = crest(m.homeTeam.crest), ac = crest(m.awayTeam.crest);
+      if ((hc && doc.homeCrest !== hc) || (ac && doc.awayCrest !== ac)) { doc.homeCrest = hc || doc.homeCrest; doc.awayCrest = ac || doc.awayCrest; await doc.save(); }
       if (doc.status === 'upcoming') {
         if (finished && h != null && a != null) { await settle(doc, h, a); settled++; }
         else if (+new Date(m.utcDate) !== +doc.kickoff) { doc.kickoff = new Date(m.utcDate); await doc.save(); }

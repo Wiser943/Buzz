@@ -79,11 +79,17 @@ screens.sports = {
   html() { return `<div class="x-head"><h1>Sports</h1></div><div class="seg wide"><button class="on" data-t="fx">Fixtures</button><button data-t="lb">Leaderboard</button></div><div id="spBody"><div class="feed-loading">Loading…</div></div>`; },
   wire() {
     const body = $('#spBody'); let tab = 'fx';
+    // team crest (image from the fixtures provider) with an initials badge when it is missing or fails to load
+    const team = (name, url) => {
+      const ini = esc(String(name || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase());
+      const img = url && /^https:\/\//i.test(url) ? `<img class="crest" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=&quot;crest crest-fb&quot;>${ini}</span>'">` : `<span class="crest crest-fb">${ini}</span>`;
+      return `<span class="mc-team">${img}<b>${esc(name)}</b></span>`;
+    };
     const card = (m, pts) => {
       const mp = m.myPrediction, fin = m.status === 'finished';
       const mid = fin ? `<span class="score">${m.homeScore} – ${m.awayScore}</span>` : m.locked ? '<span class="score">vs</span>' : `<span class="pick"><input class="pi" type="number" inputmode="numeric" min="0" max="30" data-s="home" value="${mp ? mp.home : ''}"><i>–</i><input class="pi" type="number" inputmode="numeric" min="0" max="30" data-s="away" value="${mp ? mp.away : ''}"></span>`;
       const foot = !m.locked ? `<button class="predict" data-id="${m._id}">${mp ? 'Update pick' : 'Predict'}</button>` : mp ? `<small class="muted">Your pick ${mp.home}–${mp.away}${fin ? ` · ${mp.points ? '+' + mp.points + ' pts' : '0 pts'}` : ''}</small>` : '<small class="muted">No pick</small>';
-      return `<div class="mc" data-m="${m._id}"><small class="muted">${esc(m.league)}${m.league ? ' · ' : ''}${when(m.kickoff)}</small><div class="mc-row"><b>${esc(m.home)}</b>${mid}<b>${esc(m.away)}</b></div>${foot}</div>`;
+      return `<div class="mc" data-m="${m._id}"><small class="muted">${esc(m.league)}${m.league ? ' · ' : ''}${when(m.kickoff)}</small><div class="mc-row">${team(m.home, m.homeCrest)}${mid}${team(m.away, m.awayCrest)}</div>${foot}</div>`;
     };
     async function fixtures() {
       try {

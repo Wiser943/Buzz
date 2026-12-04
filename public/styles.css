@@ -1085,3 +1085,39 @@ body[data-view=search] .main-content>*{max-width:940px}
 .dl-gate .app-ad{margin:0 0 14px;min-height:100px}
 .dl-gate .full-w{width:100%}.dl-gate button[disabled]{opacity:.55;cursor:not-allowed}
 .dl-gate-note{display:block;text-align:center;color:var(--muted);font-size:11px;margin-top:10px}
+
+/* ===== Mobile layout normalisation: one 12px side gutter everywhere, no doubled margins ===== */
+:root{--gutter:12px}
+@media(max-width:900px){
+  .main-content{padding:0 0 calc(84px + env(safe-area-inset-bottom,0px))}
+  .main-content>*{margin-left:12px;margin-right:12px}
+  .main-content>.stories-row,.main-content>.post-composer,.main-content>.sub-head{margin-left:0;margin-right:0}
+  /* wrappers whose children already carry the gutter */
+  #spBody,#feedTabsHost,#dynamicFeed,#appsGrid,#appsFeaturedHost,#exLoading{margin-left:0;margin-right:0}
+  #appsGrid,#appsFeaturedHost{margin-left:0;margin-right:0}
+  .stories-row{padding:10px 12px;gap:10px}
+  .post-composer,.mini-composer{padding:10px 12px}
+  .sub-head{padding:10px 12px}
+  .vbanner,.p-hero,.p-stats,.p-cards,.pro-card,.p-bio,.u-bio,.profile-pills,.profile-topline,.x-head,.search-pill,.ex-sec,.pt-user,.claim,.pt-balance,.pt-actions,.pt-note,.pt-phase,.pt-next,.karma-row,.follow-wide,.cap,.cm,
+  .chip-row,.seg.wide,.pad2,.mc,.lb-me,.lb-row,.stat-grid,.ad-card,.sec-title,#spBody>p,.opp{margin-left:12px;margin-right:12px}
+  .nt,.cv,.tr-hero,.opp-detail{padding-left:12px;padding-right:12px}
+  .notif-label{margin-left:12px}
+  .chat-log{padding:8px 12px 90px}
+  .ex-sec .hscroll{padding-left:12px}
+  .feed-tabs{margin:6px 12px 6px}
+  .feed-empty,.feed-loading{margin-left:12px;margin-right:12px}
+  .home-quick{margin-top:10px;margin-bottom:2px}
+  /* full-screen pages start below the status bar and never touch the screen edge */
+  body[data-view] .main-content>:first-child{margin-top:max(10px,env(safe-area-inset-top,0px))}
+  .stem-hero-header{margin-bottom:16px}.stem-main-title{font-size:24px;line-height:1.2}
+  .stem-lead{font-size:14px}
+}
+/* fixture cards: crest above team name, never split names mid-word */
+.mc{padding:12px}
+.mc-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}
+.mc-team{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.mc-team b{font-size:13px;line-height:1.2;overflow-wrap:normal;word-break:normal;text-align:center;max-width:100%}
+.crest{width:38px;height:38px;object-fit:contain;flex:none}
+.crest-fb{display:grid;place-items:center;border-radius:50%;background:#1b2120;border:1px solid #2f3336;color:#9da5a2;font-size:12px;font-weight:800}
+.pi{width:46px;padding:9px 2px}
+.mc .score{font-size:18px;font-weight:800;white-space:nowrap}

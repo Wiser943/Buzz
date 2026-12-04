@@ -22,6 +22,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 a { color: inherit; text-decoration: none; }
 
+[hidden] { display: none !important; } /* the boot spinner (display:flex) was overriding the hidden attribute and covering the whole page */
+html, body { overflow-x: hidden; }
 .adm-boot {
   min-height: 100vh;
   display: flex;
@@ -354,3 +356,23 @@ a { color: inherit; text-decoration: none; }
   .adm-content { padding: 16px; }
   .adm-grid-2, .adm-grid-3 { grid-template-columns: 1fr; }
 }
+
+/* ---- mobile fixes ---- */
+.adm-login-wrap { grid-template-columns: minmax(0, 1fr); padding: 16px 12px; }
+.adm-login-card { box-sizing: border-box; max-width: 100%; }
+.adm-login-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adm-login-brand img[alt="Buzzer"] { max-width: 150px; height: auto; }
+@media (max-width: 860px) {
+  .adm-content { padding: 12px; }
+  .adm-modal-back { padding: 8px; }
+  .adm-modal { width: 100%; max-width: 100%; padding: 16px; box-sizing: border-box; }
+  .adm-card { padding: 12px; }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  /* tables become stacked cards so Edit / Delete are never off-screen */
+  .adm-table, .adm-table tbody, .adm-table tr, .adm-table td { display: block; width: 100%; box-sizing: border-box; min-width: 0; }
+  .adm-table thead { display: none; }
+  .adm-table tr { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .adm-table td { border: 0 !important; padding: 5px 0 !important; }
+  .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+@media (max-width: 420px) { .adm-login-card { padding: 20px 16px; } }

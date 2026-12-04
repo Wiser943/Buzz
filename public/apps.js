@@ -424,3 +424,9 @@
     fromLocation();
   }
 })();
+
+// Home quick links (Mod Apps, Learn, Labs, Games, Sports)
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('.home-quick [data-r]');
+  if (c && typeof render === 'function') render(c.dataset.r);
+});
