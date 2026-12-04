@@ -19,6 +19,40 @@ const ModApp = require('../models/ModApp');
 const Post_ = require('../models/Post');
 const audit = require('../services/audit');
 const { settle } = require('../services/sports.service');
+// ---- Admin portal login: the username and password are set in the host's environment (ADMIN_USERNAME / ADMIN_PASSWORD) ----
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const rateLimit = require('../middleware/rateLimit');
+const digest = s => crypto.createHash('sha256').update(String(s)).digest();
+const same = (a, b) => crypto.timingSafeEqual(digest(a), digest(b));
+const PORTAL_EMAIL = 'portal-admin@buzzer.internal';
+// The portal signs in as one dedicated admin account (never a real member), so the rest of the admin API keeps working unchanged.
+async function portalAdmin() {
+  let u = await User.findOne({ email: PORTAL_EMAIL });
+  if (!u) {
+    const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10); // random: this account cannot be used on the normal login form
+    for (const username of ['buzzer_admin', 'buzzer_admin_' + crypto.randomBytes(3).toString('hex')]) {
+      try { u = await User.create({ username, displayName: 'Site Admin', email: PORTAL_EMAIL, passwordHash, role: 'admin', isVerified: true, emailVerified: true }); break; }
+      catch (e) { if (e.code !== 11000) throw e; u = await User.findOne({ email: PORTAL_EMAIL }); if (u) break; }
+    }
+  } else if (u.role !== 'admin' || u.status !== 'active') { u.role = 'admin'; u.status = 'active'; await u.save(); }
+  return u;
+}
+router.post('/login', rateLimit({ windowMs: 15 * 60000, max: 8, message: 'Too many sign-in attempts. Try again in 15 minutes.' }), async (req, res, next) => {
+  try {
+    const U = String(process.env.ADMIN_USERNAME || '').trim(), P = String(process.env.ADMIN_PASSWORD || '');
+    if (!U || !P) return res.status(503).json({ error: 'Admin login is not set up yet. Add ADMIN_USERNAME and ADMIN_PASSWORD in your Render environment, then redeploy.' });
+    if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'JWT_SECRET is missing in the server environment.' });
+    if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'Database is not connected. Check MONGODB_URI.' });
+    const b = req.body || {};
+    const okUser = same(String(b.username || '').trim().toLowerCase(), U.toLowerCase()), okPass = same(b.password || '', P);
+    if (!(okUser && okPass)) return res.status(401).json({ error: 'Incorrect username or password.' });
+    const admin = await portalAdmin();
+    const token = jwt.sign({ sub: admin._id.toString() }, process.env.JWT_SECRET, { expiresIn: '12h' });
+    res.json({ token, user: { id: admin._id, username: U, role: 'admin' } });
+  } catch (e) { next(e); }
+});
 router.use(auth, (req, res, next) => {
   if (req.user?.role === 'admin' || req.user?.role === 'moderator' || req.user?.username === 'wiser943') return next();
   return allow('moderator', 'admin')(req, res, next);

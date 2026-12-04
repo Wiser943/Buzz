@@ -12,7 +12,14 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 // no-cache on html/js/css so a redeploy is picked up immediately (browsers revalidate with ETag)
 if (process.env.UPLOAD_DIR) app.use('/uploads', express.static(process.env.UPLOAD_DIR));
-app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res, file) => { if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); } }));
+// icons are served from our own server (the old unpkg CDN link made /admin hang when the CDN was slow or blocked)
+app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'lucide', 'dist', 'umd'), { maxAge: '7d' }));
+app.get('/ads.txt', (_req, res) => {
+  const c = require('./services/shell').adsenseClient();
+  if (!c) return res.status(404).type('text/plain').send('ads.txt is not set up. Set ADSENSE_CLIENT in the environment.');
+  res.type('text/plain').send(`google.com, ${c.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`);
+});
+app.use(express.static(path.join(__dirname, 'public'), { index: false, setHeaders: (res, file) => { if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); } }));
 app.get('/api/health', (_req, res) => {
   const mongoose = require('mongoose');
   res.json({ app: 'Buzzer', status: 'running', database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' });
@@ -49,8 +56,10 @@ app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(err.status || 500).json({ error: 'Unexpected server error.' });
 });
-app.get(['/admin', '/admin/*'], (_req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
-app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get(['/admn', '/admn/*'], (req, res) => res.redirect(302, req.path.replace(/^\/admn/, '/admin')));
+app.get(['/admin', '/admin/*'], (_req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(__dirname, 'public', 'admin.html')); });
+app.get('/api/*', (_req, res) => res.status(404).json({ error: 'Not found.' }));
+app.get('*', (_req, res) => res.type('html').send(require('./services/shell').indexHtml()));
 if (process.env.MONGODB_URI) {
   connectDatabase().then(async () => {
     const emails = (process.env.ADMIN_EMAILS || 'wiser943,wisdomwise419@gmail.com').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);

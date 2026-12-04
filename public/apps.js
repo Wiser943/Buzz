@@ -13,7 +13,83 @@
     return String(num);
   };
 
+  /* ---------- Google AdSense (units + download page) ---------- */
+  let adCfg = null;
+  async function getAdCfg() {
+    if (adCfg) return adCfg;
+    try { adCfg = await (await fetch('/api/ads/config')).json(); } catch (_) { adCfg = { adsense: null }; }
+    return adCfg;
+  }
+  function ensureAdScript(client) {
+    if (document.querySelector('script[src*="adsbygoogle.js"]')) return;
+    const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous';
+    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(client);
+    document.head.append(s);
+  }
+  function adUnit(slot, cls = '') {
+    const c = adCfg && adCfg.adsense;
+    if (!c || !slot) return '';
+    return `<div class="gads app-ad ${cls}"><small class="muted">Advertisement</small><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(c.client)}" data-ad-slot="${esc(slot)}" data-ad-format="auto" data-full-width-responsive="true"></ins></div>`;
+  }
+  function pushAds(root) {
+    const c = adCfg && adCfg.adsense; if (!c || !root) return;
+    ensureAdScript(c.client);
+    root.querySelectorAll('ins.adsbygoogle:not([data-ad-pushed])').forEach(el => {
+      el.dataset.adPushed = '1';
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (_) {}
+    });
+  }
+
+  // Clicking Download opens a short "getting ready" page with an ad, then the real link is revealed.
+  // Without AdSense configured the download starts immediately, as before.
   async function triggerAppDownload(appId, btnEl, countEl) {
+    const cfg = await getAdCfg();
+    if (!cfg.adsense) return startAppDownload(appId, btnEl, countEl);
+    const app = allApps.find(a => a._id === appId || a.slug === appId) || (window.__currentApp && (window.__currentApp._id === appId ? window.__currentApp : null)) || { _id: appId, title: 'Your download' };
+    openDownloadGate(app, countEl);
+  }
+
+  function openDownloadGate(app, countEl) {
+    document.getElementById('dlGate')?.remove();
+    const c = adCfg.adsense, total = c.downloadWait || 5;
+    const back = document.createElement('div');
+    back.className = 'dl-gate-back'; back.id = 'dlGate';
+    back.innerHTML = `
+      <div class="dl-gate" role="dialog" aria-modal="true" aria-label="Preparing download">
+        <button type="button" class="dl-gate-x" id="dlGateClose" aria-label="Close">×</button>
+        <div class="dl-gate-head">
+          <img src="${esc(app.logoUrl || '/icon-192.png')}" alt="" onerror="this.src='/icon-192.png'">
+          <div><b>${esc(app.title)}</b><small>${esc([app.version, app.platform, app.fileSize].filter(Boolean).join(' · '))}</small></div>
+        </div>
+        <p class="dl-gate-msg" id="dlGateMsg">Your download is getting ready…</p>
+        <div class="dl-gate-bar"><i id="dlGateFill"></i></div>
+        ${adUnit(c.downloadSlot, 'in-gate')}
+        <button type="button" class="stem-btn-glow full-w" id="dlGateGo" disabled>Please wait ${total}s</button>
+        <small class="dl-gate-note">Ads help keep Buzzer free.</small>
+      </div>`;
+    document.body.append(back);
+    pushAds(back);
+    const close = () => { clearInterval(timer); back.remove(); };
+    back.querySelector('#dlGateClose').onclick = close;
+    back.onclick = e => { if (e.target === back) close(); };
+    const go = back.querySelector('#dlGateGo'), fill = back.querySelector('#dlGateFill'), msg = back.querySelector('#dlGateMsg');
+    let left = total;
+    fill.style.transition = `width ${total}s linear`; requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = '100%'; }));
+    const timer = setInterval(() => {
+      left -= 1;
+      if (left > 0) { go.textContent = `Please wait ${left}s`; return; }
+      clearInterval(timer);
+      msg.textContent = 'Your download is ready.';
+      go.disabled = false; go.innerHTML = `${ico('download')} Download now`; refreshIcons();
+    }, 1000);
+    go.onclick = async () => {
+      go.disabled = true;
+      await startAppDownload(app._id, go, countEl);
+      close();
+    };
+  }
+
+  async function startAppDownload(appId, btnEl, countEl) {
     if (btnEl) {
       btnEl.disabled = true;
       btnEl.dataset.orig = btnEl.innerHTML;
@@ -179,10 +255,11 @@
         featHost.innerHTML = renderFeaturedBanner(showFeat);
 
         grid.innerHTML = filtered.length
-          ? filtered.map(renderAppCard).join('')
+          ? filtered.map((a, i) => renderAppCard(a) + (!q && (i + 1) % 6 === 0 && adCfg && adCfg.adsense ? adUnit(adCfg.adsense.appsSlot, 'in-grid') : '')).join('')
           : `<div class="feed-empty" style="grid-column:1/-1">No modded apps match your filter yet. Check back soon!</div>`;
 
         wireAppInteractions(document.querySelector('.apps-page'));
+        pushAds(grid);
         refreshIcons();
       }
 
@@ -200,7 +277,7 @@
       };
 
       try {
-        const res = await fetch('/api/apps');
+        const [res] = await Promise.all([fetch('/api/apps'), getAdCfg()]);
         const d = await res.json();
         if (!res.ok) throw new Error(d.error || 'Failed to load apps');
         allApps = d.apps || [];
@@ -247,7 +324,8 @@
         const res = await fetch('/api/apps/' + encodeURIComponent(idOrSlug));
         const d = await res.json();
         if (!res.ok || !d.app) throw new Error(d.error || 'App not found');
-        const app = d.app;
+        const app = d.app; window.__currentApp = app;
+        await getAdCfg();
         $('#appDetailHeadTitle').textContent = app.title;
 
         $('#shareAppBtn').onclick = () => {
@@ -281,6 +359,8 @@
               </div>
             </div>
 
+            ${adUnit(adCfg && adCfg.adsense && adCfg.adsense.appsSlot, 'in-detail')}
+
             ${(app.modFeatures || []).length ? `
               <section class="app-detail-card">
                 <h3>${ico('sparkles')} Mod Features</h3>
@@ -304,6 +384,8 @@
               <div class="app-desc-body">${esc(app.description || 'Verified modded release ready for download.')}</div>
             </section>
 
+            ${adUnit(adCfg && adCfg.adsense && adCfg.adsense.appsSlot, 'in-detail')}
+
             ${related.length ? `
               <section class="app-detail-related">
                 <div class="sec-head"><b>More in ${esc(app.category)}</b></div>
@@ -320,6 +402,7 @@
           img.onclick = () => openLightbox(img.src);
         });
         wireAppInteractions(body);
+        pushAds(body);
         refreshIcons();
       } catch (e) {
         body.innerHTML = `<div class="feed-empty">${esc(e.message)}</div>`;

@@ -105,3 +105,10 @@ Live updates (SSE), search, real stories, reposts, comment voting + karma, commu
 - **Games:** penalty shootout and football quiz (server decides results; daily point cap).
 - **Opportunities hub:** categories, cover images, price, spots.
 - Audio/video storage is intentionally unchanged (still local disk / UPLOAD_DIR) and will be planned later.
+
+
+## Admin portal and Mod Apps
+- Open `/admin` (`/admn` redirects there). Sign in with `ADMIN_USERNAME` and `ADMIN_PASSWORD` set in the Render environment; redeploy after changing them.
+- Modded Apps tab: upload logo, screenshots, details, mod features and a download link (or an APK up to 150 MB).
+- AdSense: set `ADSENSE_CLIENT` and `ADSENSE_SLOT`. The script is added to every page, `/ads.txt` is served automatically, ads show in the feed and Mod Apps pages, and tapping Download opens a short page with an ad before the link unlocks.
+- Set `IMGBB_API_KEY` and a Render disk (`UPLOAD_DIR`) or uploaded images and APKs disappear on redeploy.

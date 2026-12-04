@@ -5,12 +5,12 @@ const path = require('path');
 const mongoose = require('mongoose');
 const Post = require('../models/Post');
 const User = require('../models/User');
-const FILE = path.join(__dirname, '..', 'public', 'index.html');
+const { indexHtml } = require('../services/shell');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const origin = req => (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 const abs = (req, u) => !u ? '' : /^https?:/i.test(u) ? u : origin(req) + (u.startsWith('/') ? u : '/' + u);
 function page(req, { title, desc, image, type = 'website' }) {
-  let html = fs.readFileSync(FILE, 'utf8');
+  let html = indexHtml();
   const url = origin(req) + req.originalUrl.split('?')[0], img = abs(req, image) || origin(req) + '/icon-512.png';
   const tags = `<meta property="og:site_name" content="Buzzer"><meta property="og:type" content="${type}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(img)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}"><meta name="description" content="${esc(desc)}">`;
   html = /<title>[\s\S]*?<\/title>/i.test(html) ? html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(title)}</title>`) : html.replace('</head>', `<title>${esc(title)}</title></head>`);

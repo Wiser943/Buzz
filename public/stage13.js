@@ -385,7 +385,7 @@ window.injectAds = async function (t) {
       qs('.sp-cta', el).onclick = () => { fetch(`/api/ads/${ad._id}/click`, { method: 'POST' }).catch(() => {}); window.open(ad.ctaUrl, '_blank', 'noopener,noreferrer'); };
     }
     if (cfg.adsense && posts.length >= 6) {
-      if (!document.getElementById('adsense-js')) { const s = document.createElement('script'); s.id = 'adsense-js'; s.async = true; s.crossOrigin = 'anonymous'; s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(cfg.adsense.client); document.head.append(s); }
+      if (!document.querySelector('script[src*="adsbygoogle.js"]')) { const s = document.createElement('script'); s.id = 'adsense-js'; s.async = true; s.crossOrigin = 'anonymous'; s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(cfg.adsense.client); document.head.append(s); }
       posts[5].insertAdjacentHTML('afterend', `<div class="feed-post gads"><small class="muted">Advertisement</small><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(cfg.adsense.client)}" data-ad-slot="${esc(cfg.adsense.slot)}" data-ad-format="auto" data-full-width-responsive="true"></ins></div>`);
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (_) {}
     }

@@ -1069,3 +1069,19 @@ body[data-view=search] .main-content>*{max-width:940px}
   .app-meta-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .app-shot-img{height:180px}
 }
+
+/* Mod Apps: AdSense units + download page */
+.app-ad{grid-column:1/-1;margin:6px 0;text-align:center;min-height:90px;overflow:hidden}
+.app-ad small{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
+.dl-gate-back{position:fixed;inset:0;background:#000c;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.dl-gate{position:relative;width:min(460px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 20px 18px;box-shadow:0 24px 80px #000a}
+.dl-gate-x{position:absolute;right:12px;top:8px;background:none;font-size:26px;color:var(--muted)}
+.dl-gate-head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.dl-gate-head img{width:52px;height:52px;border-radius:12px;object-fit:cover;background:#111}
+.dl-gate-head b{display:block;font-size:16px}.dl-gate-head small{color:var(--muted);font-size:12px}
+.dl-gate-msg{margin:6px 0 10px;color:var(--text);font-size:14px}
+.dl-gate-bar{height:6px;border-radius:6px;background:#22292a;overflow:hidden;margin-bottom:14px}
+.dl-gate-bar i{display:block;height:100%;width:0;background:var(--green)}
+.dl-gate .app-ad{margin:0 0 14px;min-height:100px}
+.dl-gate .full-w{width:100%}.dl-gate button[disabled]{opacity:.55;cursor:not-allowed}
+.dl-gate-note{display:block;text-align:center;color:var(--muted);font-size:11px;margin-top:10px}

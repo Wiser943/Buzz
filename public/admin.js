@@ -12,7 +12,8 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ico = (n, cls = '') => `<i data-lucide="${n}" class="${cls}"></i>`;
   const refreshIcons = () => window.lucide?.createIcons?.();
-  const token = () => localStorage.getItem('buzzerToken') || '';
+  const TOKEN_KEY = 'buzzerAdminToken'; // separate from the user site's login
+  const token = () => localStorage.getItem(TOKEN_KEY) || '';
   const ago = d => {
     const s = Math.max(1, (Date.now() - new Date(d)) / 1000);
     if (s < 3600) return Math.floor(s / 60) + 'm ago';
@@ -56,7 +57,7 @@
         renderLogin('Signed in as @' + esc(d.user?.username || 'user') + ', which does not have Admin permissions.');
         return;
       } catch (_) {
-        localStorage.removeItem('buzzerToken');
+        localStorage.removeItem(TOKEN_KEY);
       }
     }
     renderLogin();
@@ -77,8 +78,8 @@
           <p>Separate administrative portal for Modded Apps, STEM Lessons, and Buzzer moderation.</p>
           <form id="admLoginForm">
             <div class="adm-field">
-              <label>Admin Email</label>
-              <input name="email" type="email" required placeholder="you@example.com" autocomplete="email">
+              <label>Admin Username</label>
+              <input name="username" type="text" required placeholder="Admin username" autocomplete="username" autocapitalize="none" spellcheck="false">
             </div>
             <div class="adm-field">
               <label>Password</label>
@@ -102,14 +103,8 @@
       btn.disabled = true;
       try {
         const fd = Object.fromEntries(new FormData(e.target).entries());
-        const d = await api('/api/auth/login', 'POST', fd);
-        if (!isStaff(d.user)) {
-          throw new Error('This account does not have admin access.');
-        }
-        localStorage.setItem('buzzerToken', d.token);
-        localStorage.setItem('buzzerUsername', d.user.username || '');
-        localStorage.setItem('buzzerName', d.user.displayName || d.user.username || '');
-        localStorage.setItem('buzzerId', d.user.id || '');
+        const d = await api('/api/admin/login', 'POST', fd);
+        localStorage.setItem(TOKEN_KEY, d.token);
         me = d.user;
         renderPortal();
       } catch (ex) {
@@ -174,7 +169,7 @@
     document.getElementById('admMenuToggle').onclick = () => document.getElementById('admSide').classList.toggle('open');
     document.getElementById('topAddApp').onclick = () => openAppModal();
     document.getElementById('admLogoutBtn').onclick = () => {
-      localStorage.removeItem('buzzerToken');
+      localStorage.removeItem(TOKEN_KEY);
       me = null;
       renderLogin('Signed out.');
     };
