@@ -131,6 +131,8 @@
           <button class="adm-nav active" data-tab="apps">${ico('smartphone')} Modded Apps</button>
           <button class="adm-nav" data-tab="lessons">${ico('book-open')} STEM Lessons</button>
           <button class="adm-nav" data-tab="overview">${ico('layout-dashboard')} Overview</button>
+          <button class="adm-nav" data-tab="inbox">${ico('inbox')} Inbox <span class="adm-badge" id="inboxCount" hidden></span></button>
+          <button class="adm-nav" data-tab="settings">${ico('settings')} Setup &amp; Security</button>
           <div class="adm-nav-group">Community &amp; Safety</div>
           <button class="adm-nav" data-tab="reports">${ico('flag')} Reports</button>
           <button class="adm-nav" data-tab="users">${ico('users')} Users</button>
@@ -184,7 +186,10 @@
     const path = location.pathname.replace(/\/+$/, '');
     if (path === '/admin/lessons') switchTab('lessons');
     else if (path === '/admin/overview') switchTab('overview');
+    else if (path === '/admin/inbox') switchTab('inbox');
+    else if (path === '/admin/settings') switchTab('settings');
     else switchTab('apps');
+    refreshInboxCount();
   }
 
   const TITLES = {
@@ -196,6 +201,8 @@
     verify: 'Verification Requests',
     ads: 'Ad Approvals',
     opps: 'Opportunities Review',
+    inbox: 'Inbox: reports, requests & messages',
+    settings: 'Setup & Security',
     matches: 'Sports Matches',
     appeals: 'User Appeals',
     audit: 'Admin Audit Log'
@@ -210,6 +217,22 @@
     body.innerHTML = `<div class="adm-boot" style="min-height:240px"><div class="adm-spinner"></div><span>Loading…</span></div>`;
     loaders[tab]?.();
     refreshIcons();
+  }
+
+  function setInboxCount(n) { const b = document.getElementById('inboxCount'); if (!b) return; b.textContent = n; b.hidden = !n; }
+  async function refreshInboxCount() { try { const d = await api('/api/admin/inbox?status=open'); setInboxCount(d.open); } catch (_) {} }
+  async function paintAppStats() {
+    const host = document.getElementById('appStats'); if (!host) return;
+    try {
+      const s = await api('/api/admin/app-stats');
+      const max = Math.max(1, ...s.series.map(x => x.downloads)), total = s.series.reduce((a, x) => a + x.downloads, 0);
+      host.innerHTML = `<div class="adm-card"><h3>${ico('bar-chart-3')} Downloads, last 14 days <span style="color:var(--muted);font-weight:500;font-size:13px">· ${total.toLocaleString()} total</span></h3>
+        <div style="display:flex;align-items:flex-end;gap:4px;height:90px;margin:14px 0 4px">${s.series.map(x => `<div title="${x.day}: ${x.downloads}" style="flex:1;background:var(--green);border-radius:4px 4px 0 0;min-height:2px;height:${Math.max(2, Math.round(x.downloads / max * 100))}%;opacity:${x.downloads ? 1 : .25}"></div>`).join('')}</div>
+        <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px"><span>${s.series[0].day.slice(5)}</span><span>${s.series[13].day.slice(5)}</span></div>
+        ${s.top.length ? `<div style="margin-top:14px">${s.top.slice(0, 8).map(a => `<div class="adm-list-item" style="gap:8px"><div style="min-width:0"><b style="overflow-wrap:anywhere">${esc(a.title)}</b><br><small style="color:var(--muted)">${a.last7} this week · ${a.downloads.toLocaleString()} all time · ★ ${Number(a.rating).toFixed(1)} (${a.reviews})</small></div>${a.openReports ? `<span class="pill red">${a.openReports} report${a.openReports > 1 ? 's' : ''}</span>` : ''}</div>`).join('')}</div>` : ''}
+        <p style="color:var(--muted);font-size:12px;margin:10px 0 0">Ad impressions and earnings are in your AdSense dashboard.</p></div>`;
+      refreshIcons();
+    } catch (_) { host.innerHTML = ''; }
   }
 
   const loaders = {
@@ -227,6 +250,8 @@
             <div class="stat-box"><small>Featured</small><strong>${featuredCount}</strong></div>
             <div class="stat-box"><small>Total Downloads</small><strong>${totalDownloads.toLocaleString()}</strong></div>
           </div>
+
+          <div id="appStats"></div>
 
           <div class="adm-card">
             <div class="adm-card-head">
@@ -283,6 +308,7 @@
           </div>
         `;
         document.getElementById('cardAddApp').onclick = () => openAppModal();
+        paintAppStats();
         body.querySelectorAll('[data-edit-app]').forEach(b => {
           b.onclick = () => {
             const app = cachedApps.find(x => x._id === b.dataset.editApp);
@@ -516,6 +542,75 @@
       } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; }
     },
 
+    async inbox() {
+      const body = document.getElementById('admBody');
+      let type = '', status = 'open';
+      const LBL = { report: 'Report', request: 'Request', contact: 'Message' };
+      async function draw() {
+        try {
+          const d = await api('/api/admin/inbox?status=' + status + (type ? '&type=' + type : ''));
+          setInboxCount(d.open);
+          const chip = (k, v, label, cur) => `<button class="btn-outline btn-sm ${cur === v ? 'active' : ''}" style="${cur === v ? 'border-color:var(--green);color:var(--green)' : ''}" data-${k}="${v}">${label}</button>`;
+          body.innerHTML = `
+            <div class="adm-card"><div style="display:flex;flex-wrap:wrap;gap:8px">
+              ${chip('type', '', 'All', type)}${chip('type', 'report', 'Reports', type)}${chip('type', 'request', 'Requests', type)}${chip('type', 'contact', 'Messages', type)}
+              <span style="flex:1"></span>${chip('status', 'open', 'Open', status)}${chip('status', 'resolved', 'Resolved', status)}
+            </div></div>
+            ${d.items.length ? d.items.map(i => `
+              <div class="adm-card" data-id="${i._id}">
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">
+                  <span class="pill ${i.type === 'report' ? 'red' : 'green'}">${LBL[i.type]}</span>
+                  ${i.appTitle ? `<b>${esc(i.appTitle)}</b>` : ''}${i.reason ? `<span class="pill">${esc(i.reason)}</span>` : ''}
+                  <small style="color:var(--muted);margin-left:auto">${new Date(i.createdAt).toLocaleString()}</small>
+                </div>
+                ${i.message ? `<p style="margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(i.message)}</p>` : ''}
+                <small style="color:var(--muted)">${i.name ? esc(i.name) + ' · ' : ''}${i.email ? `<a href="mailto:${esc(i.email)}" style="color:var(--green)">${esc(i.email)}</a> · ` : ''}${i.user ? '@' + esc(i.user.username) : 'guest'}</small>
+                <div class="row-actions" style="margin-top:10px">
+                  <button class="btn-primary btn-sm" data-res="${i._id}" data-to="${i.status === 'open' ? 'resolved' : 'open'}">${i.status === 'open' ? 'Mark resolved' : 'Reopen'}</button>
+                  <button class="btn-danger btn-sm" data-delin="${i._id}">Delete</button>
+                </div>
+              </div>`).join('') : '<div class="adm-empty">Nothing here. 🎉</div>'}`;
+          body.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { type = b.dataset.type; draw(); });
+          body.querySelectorAll('[data-status]').forEach(b => b.onclick = () => { status = b.dataset.status; draw(); });
+          body.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => { try { await api('/api/admin/inbox/' + b.dataset.res, 'PATCH', { status: b.dataset.to }); draw(); } catch (e) { notify(e.message); } });
+          body.querySelectorAll('[data-delin]').forEach(b => b.onclick = async () => { if (!confirm('Delete this item?')) return; try { await api('/api/admin/inbox/' + b.dataset.delin, 'DELETE'); draw(); } catch (e) { notify(e.message); } });
+        } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; }
+      }
+      draw();
+    },
+
+    async settings() {
+      const body = document.getElementById('admBody');
+      try {
+        const h = await api('/api/admin/health');
+        const row = (ok, title, fix) => `<div class="adm-list-item"><div><b>${ok ? '✅' : '⚠️'} ${title}</b>${ok ? '' : `<br><small style="color:var(--muted)">${fix}</small>`}</div></div>`;
+        body.innerHTML = `
+          <div class="adm-card"><h3>${ico('list-checks')} Setup check</h3>
+            ${row(h.storage !== 'ephemeral', 'Permanent file storage' + (h.storage === 's3' ? ' (bucket)' : h.storage === 'disk' ? ' (disk)' : ''), 'Uploaded images and APKs are lost on every redeploy. Set S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_PUBLIC_URL (and S3_ENDPOINT for Cloudflare R2 / Backblaze), or mount a Render disk and set UPLOAD_DIR.')}
+            ${row(h.adsense, 'Google AdSense', 'Set ADSENSE_CLIENT (ca-pub-…) and ADSENSE_SLOT in Render.')}
+            ${row(h.contactEmail, 'Contact email on the legal pages', 'Set CONTACT_EMAIL in Render (shown on Privacy, Terms, DMCA and Contact pages).')}
+            ${row(h.push, 'Push alerts', 'Run  npx web-push generate-vapid-keys  and set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (mailto:you@example.com).')}
+            ${row(h.imageHost, 'Image hosting', 'Set IMGBB_API_KEY, or use the S3 storage above.')}
+            ${row(h.footballData, 'Fixtures feed', 'Set FOOTBALL_DATA_API_KEY to load matches and team logos automatically.')}
+          </div>
+          <div class="adm-card"><h3>${ico('key-round')} Change admin password</h3>
+            <p style="color:var(--muted);font-size:13px;margin:6px 0 12px">The username stays the one in Render (ADMIN_USERNAME). A password changed here is saved in the database and replaces ADMIN_PASSWORD. If you ever forget it, set ADMIN_FORCE_ENV=1 in Render and redeploy to go back to the Render password.</p>
+            <div class="adm-grid-2">
+              <div class="adm-field"><label>Current password</label><input id="pwCur" type="password" autocomplete="current-password"></div>
+              <div class="adm-field"><label>New password (10+ characters)</label><input id="pwNew" type="password" autocomplete="new-password"></div>
+              <div class="adm-field"><label>Repeat new password</label><input id="pwNew2" type="password" autocomplete="new-password"></div>
+            </div>
+            <button class="btn-primary btn-sm" id="pwGo">Change password</button>
+          </div>`;
+        document.getElementById('pwGo').onclick = async () => {
+          const cur = document.getElementById('pwCur').value, n1 = document.getElementById('pwNew').value, n2 = document.getElementById('pwNew2').value;
+          if (n1 !== n2) return notify('The new passwords do not match');
+          try { await api('/api/admin/change-password', 'POST', { current: cur, next: n1 }); notify('Password changed'); ['pwCur', 'pwNew', 'pwNew2'].forEach(i => document.getElementById(i).value = ''); }
+          catch (e) { notify(e.message); }
+        };
+      } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; }
+    },
+
     async matches() {
       const body = document.getElementById('admBody');
       try {
@@ -528,6 +623,8 @@
               <div class="adm-field"><label>Kickoff</label><input id="mK" type="datetime-local"></div>
               <div class="adm-field"><label>Home Team</label><input id="mH" placeholder="Home"></div>
               <div class="adm-field"><label>Away Team</label><input id="mA" placeholder="Away"></div>
+              <div class="adm-field"><label>Home logo URL (optional, https)</label><input id="mHC" placeholder="https://..."></div>
+              <div class="adm-field"><label>Away logo URL (optional, https)</label><input id="mAC" placeholder="https://..."></div>
             </div>
             <button class="btn-primary btn-sm" id="mAddBtn">Add Match</button>
           </div>
@@ -541,7 +638,7 @@
         document.getElementById('mAddBtn').onclick = async () => {
           try {
             const k = document.getElementById('mK').value;
-            await api('/api/admin/matches', 'POST', { league: document.getElementById('mLg').value, home: document.getElementById('mH').value, away: document.getElementById('mA').value, kickoff: k ? new Date(k).toISOString() : '' });
+            await api('/api/admin/matches', 'POST', { league: document.getElementById('mLg').value, home: document.getElementById('mH').value, away: document.getElementById('mA').value, homeCrest: document.getElementById('mHC').value, awayCrest: document.getElementById('mAC').value, kickoff: k ? new Date(k).toISOString() : '' });
             notify('Match added'); loaders.matches();
           } catch (e) { notify(e.message); }
         };
@@ -712,6 +809,11 @@
             <textarea name="description" rows="4" placeholder="Describe the mod features and how users should install it...">${esc(existing?.description || '')}</textarea>
           </div>
 
+          <div class="adm-field">
+            <label>Version history (one per line: version | date | what changed)</label>
+            <textarea name="versions" rows="3" placeholder="v9.4.0 | 2026-12-01 | Added new squads&#10;v9.3.2 | 2026-11-10 | Fixed crash on start">${esc((existing?.versions || []).map(v => [v.version, v.date, v.notes].join(' | ')).join('\n'))}</textarea>
+          </div>
+
           <label class="check-line" style="margin-bottom:16px">
             <input type="checkbox" name="featured" ${existing?.featured ? 'checked' : ''}>
             <span>Feature this app at the top of the Mod Apps store</span>
@@ -836,6 +938,7 @@
         downloadUrl: fd.get('downloadUrl'),
         modFeatures: fd.get('modFeatures'),
         description: fd.get('description'),
+        versions: fd.get('versions'),
         featured: fd.get('featured') === 'on'
       };
       try {

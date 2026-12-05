@@ -26,7 +26,18 @@ const jwt = require('jsonwebtoken');
 const rateLimit = require('../middleware/rateLimit');
 const digest = s => crypto.createHash('sha256').update(String(s)).digest();
 const same = (a, b) => crypto.timingSafeEqual(digest(a), digest(b));
+const Setting = require('../models/Setting');
 const PORTAL_EMAIL = 'portal-admin@buzzer.internal';
+// The password can be changed from the portal; the new one is stored (bcrypt) and wins over ADMIN_PASSWORD.
+// To go back to the Render value (e.g. you forgot the new one), set ADMIN_FORCE_ENV=1 and redeploy.
+async function passwordOk(pw) {
+  const P = String(process.env.ADMIN_PASSWORD || '');
+  if (process.env.ADMIN_FORCE_ENV !== '1') {
+    const s = await Setting.findOne({ key: 'adminPasswordHash' }).lean();
+    if (s && s.value) return bcrypt.compare(String(pw || ''), s.value);
+  }
+  return same(pw || '', P);
+}
 // The portal signs in as one dedicated admin account (never a real member), so the rest of the admin API keeps working unchanged.
 async function portalAdmin() {
   let u = await User.findOne({ email: PORTAL_EMAIL });
@@ -46,7 +57,7 @@ router.post('/login', rateLimit({ windowMs: 15 * 60000, max: 8, message: 'Too ma
     if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'JWT_SECRET is missing in the server environment.' });
     if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'Database is not connected. Check MONGODB_URI.' });
     const b = req.body || {};
-    const okUser = same(String(b.username || '').trim().toLowerCase(), U.toLowerCase()), okPass = same(b.password || '', P);
+    const okUser = same(String(b.username || '').trim().toLowerCase(), U.toLowerCase()), okPass = await passwordOk(b.password);
     if (!(okUser && okPass)) return res.status(401).json({ error: 'Incorrect username or password.' });
     const admin = await portalAdmin();
     const token = jwt.sign({ sub: admin._id.toString() }, process.env.JWT_SECRET, { expiresIn: '12h' });
@@ -184,8 +195,9 @@ router.post('/verification/:id', async (req, res, next) => {
 router.post('/matches', async (req, res, next) => {
   try {
     const { league = '', home, away, kickoff } = req.body || {};
+    const crest = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim().slice(0, 400) : '';
     if (!home || !away || isNaN(Date.parse(kickoff))) return res.status(400).json({ error: 'Home, away and a valid kickoff are required.' });
-    res.status(201).json({ match: await Match.create({ league, home, away, kickoff, createdBy: req.user._id }) });
+    res.status(201).json({ match: await Match.create({ league, home, away, kickoff, homeCrest: crest(req.body.homeCrest), awayCrest: crest(req.body.awayCrest), createdBy: req.user._id }) });
   } catch (e) { next(e); }
 });
 router.post('/matches/:id/settle', async (req, res, next) => {
@@ -199,4 +211,59 @@ router.post('/matches/:id/settle', async (req, res, next) => {
 router.delete('/matches/:id', async (req, res, next) => {
   try { const m = await Match.findById(req.params.id); if (!m) return res.status(404).json({ error: 'Match not found.' }); if (m.status === 'finished') return res.status(400).json({ error: 'Settled matches cannot be deleted.' }); await Prediction.deleteMany({ match: m._id }); await m.deleteOne(); res.json({ ok: true }); } catch (e) { next(e); }
 });
+
+// ---------- Admin portal extras: setup check, password change, app stats, inbox ----------
+const AppStat = require('../models/AppStat');
+const AppReview = require('../models/AppReview');
+const Inbox = require('../models/Inbox');
+const storageSvc = require('../services/storage');
+const pushSvc = require('../services/push');
+router.get('/health', (_req, res) => res.json({
+  storage: storageSvc.mode(),
+  adsense: !!(process.env.ADSENSE_CLIENT && process.env.ADSENSE_SLOT),
+  push: pushSvc.enabled(),
+  contactEmail: !!(process.env.CONTACT_EMAIL || process.env.SUPPORT_EMAIL),
+  imageHost: !!process.env.IMGBB_API_KEY || storageSvc.enabled(),
+  footballData: !!process.env.FOOTBALL_DATA_API_KEY,
+  passwordSource: process.env.ADMIN_FORCE_ENV === '1' ? 'render' : 'portal-or-render'
+}));
+router.post('/change-password', allow('admin'), rateLimit({ windowMs: 15 * 60000, max: 8, message: 'Too many attempts. Try again later.' }), async (req, res, next) => {
+  try {
+    const { current, next: nw } = req.body || {};
+    if (!(await passwordOk(current))) return res.status(401).json({ error: 'Your current password is not correct.' });
+    if (String(nw || '').length < 10) return res.status(400).json({ error: 'Use at least 10 characters for the new password.' });
+    await Setting.findOneAndUpdate({ key: 'adminPasswordHash' }, { value: await bcrypt.hash(String(nw), 12) }, { upsert: true });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+router.get('/app-stats', async (_req, res, next) => {
+  try {
+    const days = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - (13 - i) * 864e5).toISOString().slice(0, 10));
+    const rows = await AppStat.aggregate([{ $match: { day: { $gte: days[0] } } }, { $group: { _id: '$day', downloads: { $sum: '$downloads' } } }]);
+    const by = new Map(rows.map(r => [r._id, r.downloads]));
+    const week = days.slice(7)[0];
+    const per = await AppStat.aggregate([{ $match: { day: { $gte: week } } }, { $group: { _id: '$app', d7: { $sum: '$downloads' } } }]);
+    const d7 = new Map(per.map(r => [String(r._id), r.d7]));
+    const reviews = await AppReview.aggregate([{ $group: { _id: '$app', n: { $sum: 1 } } }]);
+    const rv = new Map(reviews.map(r => [String(r._id), r.n]));
+    const open = await Inbox.aggregate([{ $match: { type: 'report', status: 'open', app: { $exists: true } } }, { $group: { _id: '$app', n: { $sum: 1 } } }]);
+    const op = new Map(open.map(r => [String(r._id), r.n]));
+    const apps = await ModApp.find().select('title downloadsCount rating ratingCount status').sort({ downloadsCount: -1 }).limit(15).lean();
+    res.json({ series: days.map(day => ({ day, downloads: by.get(day) || 0 })), top: apps.map(a => ({ _id: a._id, title: a.title, status: a.status, downloads: a.downloadsCount || 0, last7: d7.get(String(a._id)) || 0, reviews: rv.get(String(a._id)) || 0, rating: a.rating, openReports: op.get(String(a._id)) || 0 })) });
+  } catch (e) { next(e); }
+});
+router.get('/inbox', async (req, res, next) => {
+  try {
+    const q = {}; if (['report', 'request', 'contact'].includes(req.query.type)) q.type = req.query.type; if (['open', 'resolved'].includes(req.query.status)) q.status = req.query.status;
+    const [items, open] = await Promise.all([Inbox.find(q).sort({ createdAt: -1 }).limit(100).populate('user', 'username').lean(), Inbox.countDocuments({ status: 'open' })]);
+    res.json({ items, open });
+  } catch (e) { next(e); }
+});
+router.patch('/inbox/:id', async (req, res, next) => {
+  try { const it = await Inbox.findByIdAndUpdate(req.params.id, { status: req.body?.status === 'open' ? 'open' : 'resolved' }, { new: true }); if (!it) return res.status(404).json({ error: 'Not found.' }); res.json({ item: it }); } catch (e) { next(e); }
+});
+router.delete('/inbox/:id', async (req, res, next) => {
+  try { await Inbox.findByIdAndDelete(req.params.id); res.json({ ok: true }); } catch (e) { next(e); }
+});
+
 module.exports = router;

@@ -12,4 +12,4 @@ function indexHtml() {
   const html = fs.readFileSync(FILE, 'utf8'), tags = adsenseTags();
   return tags ? html.replace('</head>', tags + '</head>') : html;
 }
-module.exports = { indexHtml, adsenseClient: client };
+module.exports = { indexHtml, adsenseClient: client, adsenseTags };

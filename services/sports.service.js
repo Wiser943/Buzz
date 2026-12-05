@@ -16,6 +16,7 @@ async function settle(match, homeScore, awayScore) {
     p.points = score(p, match); await p.save();
     if (p.points > 0) { await User.updateOne({ _id: p.user }, { $inc: { predPoints: p.points, karma: p.points } }); await notify(p.user, { type: 'system', text: `+${p.points} points for ${match.home} ${homeScore}–${awayScore} ${match.away}` }); }
   }
+  require('./push').notifyTopic('matches', { title: 'Full time', body: `${match.home} ${homeScore}–${awayScore} ${match.away}`, url: '/sports', tag: 'ft-' + match._id }).catch(() => {});
   return preds.length;
 }
 module.exports = { settle, POINTS };

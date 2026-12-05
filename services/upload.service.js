@@ -35,6 +35,8 @@ function createUpload({ allowVideo = false, allowAudio = false, maxBytes = 10 * 
 }
 // Images go to ImgBB when IMGBB_API_KEY is set (Node 18+ global fetch/FormData). Without a key they stay on local disk.
 async function hostImage(file) {
+  const bucket = require('./storage');
+  if (bucket.enabled()) return bucket.putFile(file.path, 'img/' + file.filename, file.mimetype);
   const key = process.env.IMGBB_API_KEY;
   if (!key) { console.warn('IMGBB_API_KEY is not set: storing image locally (ephemeral on most hosts).'); return `/uploads/${file.filename}`; }
   const form = new FormData();

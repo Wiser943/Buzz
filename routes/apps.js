@@ -8,6 +8,25 @@ const allow = require('../middleware/role');
 const ModApp = require('../models/ModApp');
 const { createUpload, imageTypes, hostImage, uploadRoot } = require('../services/upload.service');
 const { assertFile } = require('../services/fileCheck');
+const storage = require('../services/storage');
+const push = require('../services/push');
+const AppStat = require('../models/AppStat');
+
+// version history: array of {version,date,notes} or text lines "v1.2 | 2026-12-01 | what changed"
+function parseVersions(v) {
+  const rows = Array.isArray(v) ? v : String(v || '').split('\n').map(l => { const [version, date, ...n] = l.split('|').map(x => x.trim()); return { version, date, notes: n.join(' | ') }; });
+  return rows.map(r => ({ version: String(r.version || '').slice(0, 40), date: String(r.date || '').slice(0, 20), notes: String(r.notes || '').slice(0, 300) })).filter(r => r.version).slice(0, 20);
+}
+// one counted download per visitor per app every 6 hours, so the counter can't be pumped by refreshing
+const recentDl = new Map();
+function countsAsNew(ip, id) {
+  const k = ip + '|' + id, now = Date.now(), t = recentDl.get(k);
+  if (t && now - t < 6 * 3600e3) return false;
+  recentDl.set(k, now);
+  if (recentDl.size > 5000) for (const [kk, tt] of recentDl) if (now - tt > 6 * 3600e3) recentDl.delete(kk);
+  return true;
+}
+const announce = app => push.notifyTopic('apps', { title: 'New mod: ' + app.title, body: String((app.modFeatures || [])[0] || app.description || 'Tap to see the details and download.').slice(0, 110), url: '/apps/' + app.slug, tag: 'mod-' + app._id, image: app.logoUrl || undefined }).catch(() => {});
 
 const esc = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const dbReady = () => mongoose.connection.readyState === 1;
@@ -151,11 +170,14 @@ router.post('/admin/upload-image', auth, isStaffReq, (req, res) => {
 
 // POST /api/apps/admin/upload-package - Optional direct APK/ZIP upload
 router.post('/admin/upload-package', auth, isStaffReq, (req, res) => {
-  pkgUpload(req, res, err => {
+  pkgUpload(req, res, async err => {
     if (err) return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: err.message || 'Package upload failed.' });
     if (!req.file) return res.status(400).json({ error: 'Choose a package file (.apk, .zip, .ipa, .exe).' });
     const mb = (req.file.size / (1024 * 1024)).toFixed(1) + ' MB';
-    res.status(201).json({ url: `/uploads/${req.file.filename}`, fileSize: mb, originalName: req.file.originalname });
+    try {
+      const url = storage.enabled() ? await storage.putFile(req.file.path, 'mods/' + req.file.filename, req.file.mimetype) : `/uploads/${req.file.filename}`;
+      res.status(201).json({ url, fileSize: mb, originalName: req.file.originalname, permanent: storage.mode() !== 'ephemeral' });
+    } catch (e) { res.status(502).json({ error: 'Could not store the file: ' + (e.message || 'storage error') }); }
   });
 });
 
@@ -186,6 +208,7 @@ router.post('/', auth, isStaffReq, async (req, res, next) => {
       downloadUrl,
       rating: Math.min(5, Math.max(1, Number(b.rating) || 4.8)),
       featured: !!b.featured,
+      versions: parseVersions(b.versions),
       status: b.status === 'draft' ? 'draft' : 'published',
       createdBy: req.user._id
     };
@@ -196,6 +219,7 @@ router.post('/', auth, isStaffReq, async (req, res, next) => {
       return res.status(201).json({ app: item });
     }
     const app = await ModApp.create(payload);
+    if (app.status === 'published') announce(app);
     res.status(201).json({ app });
   } catch (e) { next(e); }
 });
@@ -227,6 +251,7 @@ router.put('/:id', auth, isStaffReq, async (req, res, next) => {
     if (b.screenshots !== undefined) updates.screenshots = parseScreenshots(b.screenshots).map(sanitizeUrl).filter(Boolean);
     if (b.rating !== undefined) updates.rating = Math.min(5, Math.max(1, Number(b.rating) || 4.8));
     if (b.featured !== undefined) updates.featured = !!b.featured;
+    if (b.versions !== undefined) updates.versions = parseVersions(b.versions);
     if (b.status !== undefined) updates.status = b.status === 'draft' ? 'draft' : 'published';
 
     if (!dbReady()) {
@@ -236,8 +261,10 @@ router.put('/:id', auth, isStaffReq, async (req, res, next) => {
       return res.json({ app: memoryApps[idx] });
     }
     const query = mongoose.isValidObjectId(req.params.id) ? { _id: req.params.id } : { slug: req.params.id };
+    const prev = await ModApp.findOne(query).select('status').lean();
     const app = await ModApp.findOneAndUpdate(query, updates, { new: true });
     if (!app) return res.status(404).json({ error: 'App not found.' });
+    if (prev && prev.status === 'draft' && app.status === 'published') announce(app);
     res.json({ app });
   } catch (e) { next(e); }
 });
@@ -289,8 +316,12 @@ router.post('/:id/download', async (req, res, next) => {
     const query = mongoose.isValidObjectId(req.params.id)
       ? { _id: req.params.id, status: 'published' }
       : { slug: req.params.id, status: 'published' };
-    const app = await ModApp.findOneAndUpdate(query, { $inc: { downloadsCount: 1 } }, { new: true });
+    let app = await ModApp.findOne(query);
     if (!app) return res.status(404).json({ error: 'App not found.' });
+    if (countsAsNew(req.ip, String(app._id))) {
+      app = await ModApp.findByIdAndUpdate(app._id, { $inc: { downloadsCount: 1 } }, { new: true });
+      AppStat.updateOne({ app: app._id, day: new Date().toISOString().slice(0, 10) }, { $inc: { downloads: 1 } }, { upsert: true }).catch(() => {});
+    }
     res.json({ downloadUrl: app.downloadUrl, downloadsCount: app.downloadsCount });
   } catch (e) { next(e); }
 });

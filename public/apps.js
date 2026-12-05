@@ -5,6 +5,9 @@
   let allApps = [];
   let activeCat = 'All';
   let searchQuery = '';
+  let sortMode = 'newest';
+  const REASONS = ['Link is broken', 'Wrong or corrupted file', 'Virus / unsafe', 'Mod not working', 'Other'];
+  const legalLinks = () => '<div class="legal-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/about">About</a><a href="/dmca">DMCA</a><a href="/contact">Contact</a></div>';
 
   const fmtDownloads = n => {
     const num = Number(n || 0);
@@ -202,6 +205,52 @@
 
   window.__renderAppCard = renderAppCard;
 
+  /* ---------- request an app / report a problem / reviews ---------- */
+  function openRequestSheet() {
+    const l = sheet(`<h3 class="sh-title">Request an app or game</h3><div class="bz-form">
+      <label>App or game name<input id="rqName" maxlength="100" placeholder="e.g. GTA San Andreas"></label>
+      <label>Details (version, what mod you want)<textarea id="rqDet" rows="3" maxlength="500"></textarea></label>
+      <label>Email (optional, so we can tell you when it is added)<input id="rqMail" type="email" maxlength="120"></label>
+      <button class="go" id="rqGo">Send request</button></div>`);
+    l.querySelector('#rqGo').onclick = async () => {
+      try { await api('/api/apps/requests', 'POST', { appName: l.querySelector('#rqName').value, details: l.querySelector('#rqDet').value, email: l.querySelector('#rqMail').value }); closeSheets(); notify('Request sent. Thank you!'); }
+      catch (e) { notify(e.message); }
+    };
+  }
+  function openReportSheet(app) {
+    const l = sheet(`<h3 class="sh-title">Report a problem</h3><div class="bz-form">
+      <label>What is wrong?<select id="rpWhy">${REASONS.map(r => `<option>${esc(r)}</option>`).join('')}</select></label>
+      <label>More details (optional)<textarea id="rpMsg" rows="3" maxlength="400"></textarea></label>
+      <button class="go" id="rpGo">Send report</button></div>`);
+    l.querySelector('#rpGo').onclick = async () => {
+      try { await api('/api/apps/' + encodeURIComponent(app._id) + '/report', 'POST', { reason: l.querySelector('#rpWhy').value, message: l.querySelector('#rpMsg').value }); closeSheets(); notify('Thanks, we will check it.'); }
+      catch (e) { notify(e.message); }
+    };
+  }
+  const starsText = n => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+  async function loadReviews(app) {
+    const host = $('#appReviews'); if (!host) return;
+    try {
+      const d = await api('/api/apps/' + encodeURIComponent(app._id) + '/reviews');
+      const mine = d.reviews.find(r => r.mine);
+      let pick = mine ? mine.rating : 0;
+      host.innerHTML = `<h3>${ico('star')} Ratings &amp; reviews <span class="rv-sum">${d.ratingCount ? `${Number(d.rating).toFixed(1)} · ${d.ratingCount} rating${d.ratingCount === 1 ? '' : 's'}` : 'No ratings yet'}</span></h3>
+        ${token() ? `<div class="bz-form" style="padding:6px 0 10px"><div class="stars" id="rvStars">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-s="${i}" class="${i <= pick ? 'on' : ''}" aria-label="${i} star${i > 1 ? 's' : ''}">★</button>`).join('')}</div>
+          <textarea id="rvText" rows="2" maxlength="500" placeholder="Did the mod work? Share a tip (optional)">${esc(mine ? mine.text : '')}</textarea>
+          <button class="go" id="rvGo">${mine ? 'Update my review' : 'Post review'}</button></div>`
+        : `<button class="stem-btn-glow" id="rvLogin" style="margin:6px 0 10px">Log in to rate this app</button>`}
+        <div id="rvList">${d.reviews.length ? d.reviews.map(r => `<div class="rv-item"><div class="rv-head">${userAv(r.user, 'sm')}<b>${esc(r.user?.displayName || r.user?.username || 'Member')}</b><span class="rv-stars">${starsText(r.rating)}</span>${r.mine ? `<button class="rv-del" data-del="${r._id}">Delete</button>` : ''}</div>${r.text ? `<div class="rv-text">${esc(r.text)}</div>` : ''}</div>`).join('') : '<p class="muted">Be the first to review.</p>'}</div>`;
+      host.querySelectorAll('#rvStars button').forEach(b => b.onclick = () => { pick = +b.dataset.s; host.querySelectorAll('#rvStars button').forEach(x => x.classList.toggle('on', +x.dataset.s <= pick)); });
+      host.querySelector('#rvLogin')?.addEventListener('click', () => authOpen('login'));
+      host.querySelector('#rvGo')?.addEventListener('click', async () => {
+        if (!pick) return notify('Tap a star to rate first');
+        try { await api('/api/apps/' + encodeURIComponent(app._id) + '/reviews', 'POST', { rating: pick, text: host.querySelector('#rvText').value }); notify('Thanks for your review!'); loadReviews(app); } catch (e) { notify(e.message); }
+      });
+      host.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { try { await api('/api/apps/reviews/' + b.dataset.del, 'DELETE'); loadReviews(app); } catch (e) { notify(e.message); } });
+    } catch (e) { host.innerHTML = `<h3>${ico('star')} Ratings &amp; reviews</h3><p class="muted">Reviews are unavailable right now.</p>`; }
+    refreshIcons();
+  }
+
   screens.apps = {
     html() {
       const cats = ['All', 'Games', 'Sports', 'Action', 'Arcade', 'Racing', 'Entertainment', 'Tools', 'Productivity', 'Education'];
@@ -225,10 +274,16 @@
             </div>
           </div>
 
+          <div class="apps-tools">
+            <select id="appsSort" aria-label="Sort apps"><option value="newest">Newest</option><option value="downloads">Most downloaded</option><option value="rating">Top rated</option></select>
+            <button class="chip" id="appsRequest">${ico('plus-circle')} Request an app</button>
+            <button class="chip" id="appsAlerts">${ico('bell')} <span>Get alerts</span></button>
+          </div>
           <div id="appsFeaturedHost"></div>
           <div id="appsGrid" class="apps-grid">
             <div class="feed-loading">Loading modded apps…</div>
           </div>
+          ${legalLinks()}
         </div>
       `;
     },
@@ -236,6 +291,12 @@
       const grid = $('#appsGrid');
       const featHost = $('#appsFeaturedHost');
       const searchIn = $('#appsSearchInput');
+      $('#appsSort').value = sortMode;
+      $('#appsSort').onchange = e => { sortMode = e.target.value; paint(); };
+      $('#appsRequest').onclick = openRequestSheet;
+      const alertBtn = $('#appsAlerts'), alertLabel = () => { alertBtn.querySelector('span').textContent = window.buzzerPush?.has('apps') ? 'Alerts on' : 'Get alerts'; };
+      alertLabel();
+      alertBtn.onclick = async () => { try { const on = await window.buzzerPush.toggle('apps'); notify(on ? 'You will be told about new mods' : 'Alerts turned off'); alertLabel(); } catch (e) { notify(e.message); } };
 
       function paint() {
         const q = searchQuery.trim().toLowerCase();
@@ -251,6 +312,8 @@
           );
         });
 
+        const sorter = sortMode === 'downloads' ? (a, b) => (b.downloadsCount || 0) - (a.downloadsCount || 0) : sortMode === 'rating' ? (a, b) => (b.rating || 0) - (a.rating || 0) : (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        filtered.sort(sorter);
         const showFeat = !q && activeCat === 'All' ? allApps.filter(a => a.featured) : [];
         featHost.innerHTML = renderFeaturedBanner(showFeat);
 
@@ -351,7 +414,7 @@
                   <div><small>Size</small><b>${esc(app.fileSize || 'Varies')}</b></div>
                   <div><small>Platform</small><b>${esc(app.platform || 'Android APK')}</b></div>
                   <div><small>Downloads</small><b id="detailDlCount">${fmtDownloads(app.downloadsCount)}</b></div>
-                  <div><small>Rating</small><b>★ ${Number(app.rating || 4.8).toFixed(1)}</b></div>
+                  <div><small>Rating</small><b>★ ${Number(app.rating || 4.8).toFixed(1)}${app.ratingCount ? ` <small>(${app.ratingCount})</small>` : ''}</b></div>
                 </div>
               </div>
               <div class="app-detail-cta">
@@ -384,6 +447,16 @@
               <div class="app-desc-body">${esc(app.description || 'Verified modded release ready for download.')}</div>
             </section>
 
+            ${(app.versions || []).length ? `
+              <section class="app-detail-card">
+                <h3>${ico('history')} Version history</h3>
+                ${app.versions.map(v => `<div class="ver-row"><b>${esc(v.version)}</b><span>${esc(v.notes || 'Updated')}${v.date ? ` <small>· ${esc(v.date)}</small>` : ''}</span></div>`).join('')}
+              </section>` : ''}
+
+            <section class="app-detail-card" id="appReviews"><h3>${ico('star')} Ratings &amp; reviews</h3><div class="feed-loading">Loading…</div></section>
+
+            <div style="text-align:center"><button class="app-report-btn" id="appReportBtn">Report a problem with this download</button></div>
+
             ${adUnit(adCfg && adCfg.adsense && adCfg.adsense.appsSlot, 'in-detail')}
 
             ${related.length ? `
@@ -392,9 +465,12 @@
                 <div class="apps-grid">${related.map(renderAppCard).join('')}</div>
               </section>
             ` : ''}
+            ${legalLinks()}
           </div>
         `;
 
+        $('#appReportBtn').onclick = () => openReportSheet(app);
+        loadReviews(app);
         $('#detailDownloadBtn').onclick = () => {
           triggerAppDownload(app._id, $('#detailDownloadBtn'), $('#detailDlCount'));
         };

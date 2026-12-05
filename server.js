@@ -13,6 +13,7 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 // no-cache on html/js/css so a redeploy is picked up immediately (browsers revalidate with ETag)
 if (process.env.UPLOAD_DIR) app.use('/uploads', express.static(process.env.UPLOAD_DIR));
 // icons are served from our own server (the old unpkg CDN link made /admin hang when the CDN was slow or blocked)
+app.use('/', require('./routes/site'));
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'lucide', 'dist', 'umd'), { maxAge: '7d' }));
 app.get('/ads.txt', (_req, res) => {
   const c = require('./services/shell').adsenseClient();
@@ -51,6 +52,8 @@ app.use('/api/ads', require('./routes/ads'));
 app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/learn', require('./routes/learn'));
 app.use('/api/labs', require('./routes/labs'));
+app.use('/api/push', require('./routes/push'));
+app.use('/api/apps', require('./routes/appsx'));
 app.use('/api/apps', require('./routes/apps'));
 app.use((err, _req, res, _next) => {
   console.error(err);
@@ -66,9 +69,21 @@ if (process.env.MONGODB_URI) {
     await require('./models/User').updateMany({ $or: [{ email: { $in: emails } }, { username: 'wiser943' }] }, { role: 'admin', isVerified: true });
     const ps = require('./services/paystack.service');
     const fx = require('./services/fixtures'); setTimeout(() => fx.sync(true), 8000).unref(); setInterval(() => fx.sync(), 30 * 60e3).unref();
+    // push alerts: 30-minute kickoff reminder
+    const push = require('./services/push'), Match = require('./models/Match');
+    if (push.enabled()) setInterval(async () => {
+      try {
+        const list = await Match.find({ status: 'upcoming', kickoffNotified: { $ne: true }, kickoff: { $gt: new Date(), $lte: new Date(Date.now() + 30 * 60e3) } }).limit(20);
+        for (const m of list) {
+          const r = await Match.updateOne({ _id: m._id, kickoffNotified: { $ne: true } }, { kickoffNotified: true });
+          if (r.modifiedCount) push.notifyTopic('matches', { title: 'Kickoff soon', body: `${m.home} vs ${m.away} starts in about 30 minutes. Predict the score now!`, url: '/sports', tag: 'ko-' + m._id }).catch(() => {});
+        }
+      } catch (e) { console.error('[push] kickoff job:', e.message); }
+    }, 60e3).unref();
     await ps.expireBadges(); setInterval(() => ps.expireBadges().catch(e => console.error(e.message)), 3600e3).unref();
   }).catch(err => { console.error('MongoDB connection failed:', err.message); process.exitCode = 1; });
 } else {
   console.warn('MONGODB_URI is missing. MongoDB-backed endpoints will not work until configured.');
 }
+{ const m = require('./services/storage').mode(); if (m === 'ephemeral') console.warn('[storage] Uploads are saved on this server\'s disk and will be LOST on every redeploy. Set S3_* variables (Cloudflare R2 / Backblaze) or mount a disk and set UPLOAD_DIR.'); else console.log('[storage] uploads mode: ' + m); }
 app.listen(PORT, () => console.log(`Buzzer is running at http://localhost:${PORT}`));

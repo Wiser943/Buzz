@@ -112,3 +112,12 @@ Live updates (SSE), search, real stories, reposts, comment voting + karma, commu
 - Modded Apps tab: upload logo, screenshots, details, mod features and a download link (or an APK up to 150 MB).
 - AdSense: set `ADSENSE_CLIENT` and `ADSENSE_SLOT`. The script is added to every page, `/ads.txt` is served automatically, ads show in the feed and Mod Apps pages, and tapping Download opens a short page with an ad before the link unlocks.
 - Set `IMGBB_API_KEY` and a Render disk (`UPLOAD_DIR`) or uploaded images and APKs disappear on redeploy.
+
+## More features
+- **Public pages:** `/privacy`, `/terms`, `/about`, `/dmca`, `/contact` (plain HTML for AdSense and search engines), plus `/robots.txt` and `/sitemap.xml`. A cookie notice asks for ad-personalisation consent.
+- **App pages:** `/apps/<slug>` has its own title, preview image and Google structured data.
+- **Storage:** set the `S3_*` variables (Cloudflare R2, Backblaze B2, AWS S3) so uploaded images and APKs survive redeploys.
+- **Mod Apps:** ratings and reviews, "report a problem", "request an app", version history, sorting, one counted download per visitor per 6 hours.
+- **Admin:** Inbox (reports, requests, contact messages), Setup & Security (setup check, change password), download stats.
+- **Alerts:** web push for new mods, 30-minute kickoff reminders and full-time results (needs the `VAPID_*` variables).
+- **Mobile:** More menu (grid icon in the top bar) reaches every section and the alert switches.

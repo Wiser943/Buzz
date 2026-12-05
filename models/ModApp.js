@@ -20,6 +20,8 @@ const modAppSchema = new mongoose.Schema({
   downloadUrl: { type: String, required: true, trim: true, maxlength: 1000 },
   downloadsCount: { type: Number, default: 0, min: 0 },
   rating: { type: Number, default: 4.8, min: 1, max: 5 },
+  ratingCount: { type: Number, default: 0, min: 0 },
+  versions: { type: [{ version: { type: String, trim: true, maxlength: 40 }, date: { type: String, trim: true, maxlength: 20 }, notes: { type: String, trim: true, maxlength: 300 }, _id: false }], default: [] },
   featured: { type: Boolean, default: false, index: true },
   status: { type: String, enum: ['published', 'draft'], default: 'published', index: true },
   createdBy: { type: ObjectId, ref: 'User' }

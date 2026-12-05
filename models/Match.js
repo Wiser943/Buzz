@@ -7,6 +7,7 @@ const S = new mongoose.Schema({
   status: { type: String, enum: ['upcoming', 'finished'], default: 'upcoming' },
   homeScore: { type: Number, default: null },
   awayScore: { type: Number, default: null },
+  kickoffNotified: { type: Boolean, default: false },
   homeCrest: { type: String, default: '', maxlength: 400 },
   awayCrest: { type: String, default: '', maxlength: 400 },
   externalId: { type: String, index: true, unique: true, sparse: true },
