@@ -23,6 +23,7 @@ async function sendVerification(user, req) {
 router.post('/register', async (req, res) => {
   try {
     const result = await authService.register(req.body || {}); res.status(201).json(result);
+    require('./engage').applyReferral(result.user.id, (req.body || {}).ref).catch(() => {});
     User.findById(result.user.id).then(u => u && sendVerification(u, req)).catch(() => {});
   } catch (e) { if (!res.headersSent) res.status(e.code === 11000 ? 409 : 400).json({ error: e.code === 11000 ? 'Username or email already exists.' : e.message || 'Could not create account.' }); }
 });

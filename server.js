@@ -1,3 +1,6 @@
+// AdSense defaults (override with ADSENSE_CLIENT / ADSENSE_SLOT in Render)
+process.env.ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || 'ca-pub-5905167884273884';
+process.env.ADSENSE_SLOT = process.env.ADSENSE_SLOT || '6455993369';
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
@@ -45,6 +48,7 @@ app.use('/api/posts', require('./routes/posts'));
 app.use('/api/explore', require('./routes/explore'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/messages', require('./routes/messages'));
+app.use('/api/sports', require('./routes/matchchat'));
 app.use('/api/sports', require('./routes/sports'));
 app.use('/api/safety', require('./routes/safety'));
 app.use('/api/admin', require('./routes/admin'));
@@ -53,6 +57,8 @@ app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/learn', require('./routes/learn'));
 app.use('/api/labs', require('./routes/labs'));
 app.use('/api/push', require('./routes/push'));
+app.use('/api/engage', require('./routes/engage'));
+app.use('/api/leagues', require('./routes/leagues'));
 app.use('/api/apps', require('./routes/appsx'));
 app.use('/api/apps', require('./routes/apps'));
 app.use((err, _req, res, _next) => {
@@ -79,6 +85,18 @@ if (process.env.MONGODB_URI) {
           if (r.modifiedCount) push.notifyTopic('matches', { title: 'Kickoff soon', body: `${m.home} vs ${m.away} starts in about 30 minutes. Predict the score now!`, url: '/sports', tag: 'ko-' + m._id }).catch(() => {});
         }
       } catch (e) { console.error('[push] kickoff job:', e.message); }
+    }, 60e3).unref();
+    // live scores every 2 minutes; scheduled mod apps go public when their time comes
+    setInterval(() => fx.syncLive().catch(() => {}), 2 * 60e3).unref();
+    const ModApp = require('./models/ModApp');
+    setInterval(async () => {
+      try {
+        const due = await ModApp.find({ status: 'scheduled', publishAt: { $lte: new Date() } }).limit(20);
+        for (const a of due) {
+          const r = await ModApp.updateOne({ _id: a._id, status: 'scheduled' }, { status: 'published' });
+          if (r.modifiedCount) push.notifyTopic('apps', { title: 'New mod: ' + a.title, body: String((a.modFeatures || [])[0] || a.description || 'Tap to see the details and download.').slice(0, 110), url: '/apps/' + a.slug, tag: 'mod-' + a._id, image: a.logoUrl || undefined }).catch(() => {});
+        }
+      } catch (e) { console.error('[apps] scheduler:', e.message); }
     }, 60e3).unref();
     await ps.expireBadges(); setInterval(() => ps.expireBadges().catch(e => console.error(e.message)), 3600e3).unref();
   }).catch(err => { console.error('MongoDB connection failed:', err.message); process.exitCode = 1; });

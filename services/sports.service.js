@@ -10,7 +10,7 @@ function score(p, m) {
 // Settles a finished match once: stores points per prediction and credits predPoints + karma.
 async function settle(match, homeScore, awayScore) {
   if (match.status === 'finished') throw new Error('Match is already settled.');
-  match.homeScore = homeScore; match.awayScore = awayScore; match.status = 'finished'; await match.save();
+  match.homeScore = homeScore; match.awayScore = awayScore; match.status = 'finished'; match.live = false; await match.save();
   const preds = await Prediction.find({ match: match._id });
   for (const p of preds) {
     p.points = score(p, match); await p.save();

@@ -2,7 +2,7 @@
 const MIN_KARMA_TO_COMMENT = 0, POINT_USD = 0.0817;
 const $ = s => document.querySelector(s);
 const ico = (n, c = '') => `<i data-lucide="${n}" class="${c}"></i>`;
-const ago = d => { const s = (Date.now() - new Date(d)) / 1000; if (s < 3600) return Math.max(1, Math.floor(s / 60)) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hours ago'; if (s < 2592000) return Math.floor(s / 86400) + ' days ago'; if (s < 31536000) return Math.floor(s / 2592000) + ' months ago'; return Math.floor(s / 31536000) + ' years ago'; };
+const ago = d => { const s = (Date.now() - new Date(d)) / 1000, u = (n, w) => n + ' ' + w + (n === 1 ? '' : 's') + ' ago'; if (s < 3600) return Math.max(1, Math.floor(s / 60)) + ' min ago'; if (s < 86400) return u(Math.floor(s / 3600), 'hour'); if (s < 2592000) return u(Math.floor(s / 86400), 'day'); if (s < 31536000) return u(Math.floor(s / 2592000), 'month'); return u(Math.floor(s / 31536000), 'year'); };
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : String(n);
 const userAv = (u, c = '') => u?.avatarUrl ? `<img class="av ${c}" src="${esc(u.avatarUrl)}" alt="">` : `<div class="av ${c}">${esc((u?.displayName || u?.username || 'B')[0].toUpperCase())}</div>`;
 const rich = t => esc(t).split(/(https?:\/\/[^\s<]+)/g).map((p, i) => i % 2 ? `<a class="hl" href="${p}" target="_blank" rel="noopener noreferrer">${p}</a>` : p.replace(/(^|[^\w@])@([A-Za-z0-9_]{4,24})\b/g, '$1<span class="hl hl-mention" data-mention="$2">@$2</span>').replace(/(^|\s)(#\w+)/g, '$1<span class="hl hl-tag" data-tag="$2">$2</span>')).join('');
@@ -63,7 +63,8 @@ const cardBody = (p, pills) => {
   const tags = tagList.length ? `<div class="post-tags">${tagList.map(t => `<span class="hl hl-tag" data-tag="${esc(t)}">${esc(t)}</span>`).join('')}</div>` : '';
   const thread = p.threadCount ? `<button class="thread-pill" data-open="${p._id}">${ico('messages-square')}Thread · ${p.threadCount + 1} posts</button>` : '';
   const head = `<div class="post-head"><div class="ph-av" data-user="${esc(a.username || '')}">${userAv(a)}</div><div class="ph-name"><b data-user="${esc(a.username || '')}">${esc(a.username || 'member')}${vb(a)}${a.username && a.username !== mine ? ` <button class="follow-link" data-follow="${esc(a.username)}">· Follow</button>` : ''}</b><small>${p.pinned ? '📌 Pinned · ' : ''}${ago(p.createdAt)}${p.editedAt ? ' · edited' : ''}</small></div><button class="more-btn" aria-label="More" data-post="${p._id}" data-author="${esc(a.username || '')}">${ico('ellipsis')}</button></div>`;
-  return head + desc + media + tags + thread + row;
+  const poll = window.pollHtml ? window.pollHtml(p) : '';
+  return head + desc + poll + media + tags + thread + row;
 };
 feedCard = function (p) {
   if (p.isRepost) { const o = p.repostOf; if (!o || o.status !== 'published') return ''; return `<article class="feed-post dynamic-post"><div class="repost-by" data-user="${esc(p.author?.username || '')}">${ico('repeat-2')}<span>${esc(p.author?.username || 'member')} reposted</span></div>${cardBody(o, true)}</article>`; }
@@ -204,10 +205,10 @@ screens.create = {
     pick.onchange = () => { const inc = [...pick.files], vid = inc.some(f => f.type.startsWith('video/')); if (vid && (inc.length > 1 || files.length)) notify('Choose one video at a time, without photos'); else if (!vid && files.some(f => f.type.startsWith('video/'))) notify('Remove the video before adding photos'); else files = [...files, ...inc].slice(0, 4); pick.value = ''; paint(); };
     document.querySelectorAll('.c-tabs button').forEach(b => b.onclick = () => { if (b.dataset.k === 'music') return render('musicUpload'); mode = b.dataset.k; document.querySelectorAll('.c-tabs button').forEach(x => x.classList.toggle('on', x === b)); syncThreadBtn(); });
     $('#cNext').onclick = async () => {
-      const text = $('#cText').value.trim(); if (!text && !files.length) return notify('Write something or attach media'); const btn = $('#cNext'); btn.disabled = true; btn.textContent = '…';
+      const text = $('#cText').value.trim(); if (!text && !files.length && !(window.__getPoll && window.__getPoll())) return notify('Write something, add a poll or attach media'); const btn = $('#cNext'); btn.disabled = true; btn.textContent = '…';
       try { const media = []; let mediaType = 'none'; for (const f of files) { const fd = new FormData(); fd.append('file', f); const r = await fetch('/api/uploads/post-media', { method: 'POST', headers: headers(false), body: fd }), d = await r.json(); if (!r.ok) throw new Error(d.error || 'Upload failed'); media.push(d.url); mediaType = d.mediaType; }
         if (mode === 'story') { if (media.length !== 1) throw new Error('A story needs exactly one photo or video.'); await api('/api/stories', 'POST', { mediaUrl: media[0], mediaType, text }); notify('Story shared for 24 hours'); return render('home'); }
-        const slug = window.__postSlug, r = await fetch('/api/posts', { method: 'POST', headers: headers(), body: JSON.stringify({ text, media, mediaType, communityId: window.__postCommunity || undefined }) }), d = await r.json(); if (!r.ok) throw new Error(d.error || 'Post failed');
+        const slug = window.__postSlug, r = await fetch('/api/posts', { method: 'POST', headers: headers(), body: JSON.stringify({ text, media, mediaType, communityId: window.__postCommunity || undefined, poll: window.__getPoll ? window.__getPoll() : undefined }) }), d = await r.json(); if (!r.ok) throw new Error(d.error || 'Post failed');
         const parts = [...document.querySelectorAll('.c-part')].map(x => x.value.trim()).filter(Boolean); let failed = '';
         for (const [i, t] of parts.entries()) { try { await api('/api/posts', 'POST', { text: t, threadOf: d.post._id }); } catch (e) { failed = `Post ${i + 2} of your thread failed: ${e.message}`; break; } }
         notify(failed || (parts.length ? 'Thread published' : 'Published')); window.__postCommunity = window.__postSlug = null; render(slug ? 'community' : 'home', slug); }

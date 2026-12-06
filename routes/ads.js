@@ -8,10 +8,13 @@ const audit = require('../services/audit');
 // Google AdSense: set ADSENSE_CLIENT (ca-pub-xxxx) and ADSENSE_SLOT to show Google ads in the feed.
 router.get('/config', (_req, res) => {
   const client = process.env.ADSENSE_CLIENT, slot = process.env.ADSENSE_SLOT;
-  if (!client || !slot) return res.json({ adsense: null });
-  // optional separate ad units for the Mod Apps list and the download page; they fall back to ADSENSE_SLOT
   const wait = Math.min(Math.max(parseInt(process.env.ADSENSE_DOWNLOAD_WAIT) || 5, 3), 15);
-  res.json({ adsense: { client, slot, appsSlot: process.env.ADSENSE_SLOT_APPS || slot, downloadSlot: process.env.ADSENSE_SLOT_DOWNLOAD || slot, downloadWait: wait } });
+  // MODS_ADS decides which ads the Mod Apps pages and the download page show: adsense | custom | both | none
+  const m = String(process.env.MODS_ADS || 'adsense').toLowerCase();
+  const html = String(process.env.CUSTOM_AD_HTML || '').slice(0, 6000);
+  const mods = { mode: ['adsense', 'custom', 'both', 'none'].includes(m) ? m : 'adsense', wait, custom: html ? { html, height: Math.min(Math.max(parseInt(process.env.CUSTOM_AD_HEIGHT) || 250, 50), 600) } : null };
+  // optional separate ad units for the Mod Apps list and the download page; they fall back to ADSENSE_SLOT
+  res.json({ adsense: client && slot ? { client, slot, appsSlot: process.env.ADSENSE_SLOT_APPS || slot, downloadSlot: process.env.ADSENSE_SLOT_DOWNLOAD || slot, downloadWait: wait } : null, mods });
 });
 router.post('/', auth, rateLimit({ windowMs: 3600e3, max: 10, by: 'user' }), async (req, res, next) => {
   try {

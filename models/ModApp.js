@@ -23,7 +23,10 @@ const modAppSchema = new mongoose.Schema({
   ratingCount: { type: Number, default: 0, min: 0 },
   versions: { type: [{ version: { type: String, trim: true, maxlength: 40 }, date: { type: String, trim: true, maxlength: 20 }, notes: { type: String, trim: true, maxlength: 300 }, _id: false }], default: [] },
   featured: { type: Boolean, default: false, index: true },
-  status: { type: String, enum: ['published', 'draft'], default: 'published', index: true },
+  status: { type: String, enum: ['published', 'draft', 'scheduled'], default: 'published', index: true },
+  publishAt: { type: Date, default: null },
+  testedOn: { type: String, trim: true, maxlength: 20, default: '' },
+  checksum: { type: String, trim: true, lowercase: true, maxlength: 64, default: '' },
   createdBy: { type: ObjectId, ref: 'User' }
 }, { timestamps: true });
 

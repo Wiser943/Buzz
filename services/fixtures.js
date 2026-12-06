@@ -41,4 +41,30 @@ async function sync(force = false) {
   } catch (e) { console.error('[fixtures] sync failed:', e.message); return { error: e.message }; }
   finally { running = false; }
 }
-module.exports = { sync };
+
+// Live scores: called every 2 minutes, but only talks to the API while a match is (or should be) in play.
+let liveRunning = false;
+async function syncLive() {
+  const key = process.env.FOOTBALL_DATA_API_KEY;
+  if (!key || liveRunning) return { skipped: true };
+  liveRunning = true;
+  try {
+    const now = Date.now();
+    const need = await Match.exists({ source: 'football-data', status: 'upcoming', $or: [{ live: true }, { kickoff: { $gte: new Date(now - 3 * 3600e3), $lte: new Date(now + 5 * 60e3) } }] });
+    if (!need) return { skipped: true };
+    const comps = process.env.FOOTBALL_COMPETITIONS ? '&competitions=' + encodeURIComponent(process.env.FOOTBALL_COMPETITIONS) : '';
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch('https://api.football-data.org/v4/matches?status=IN_PLAY,PAUSED' + comps, { headers: { 'X-Auth-Token': key }, signal: ctl.signal });
+    clearTimeout(timer);
+    if (!r.ok) throw new Error('football-data live ' + r.status);
+    const { matches = [] } = await r.json(), ids = [];
+    for (const m of matches) {
+      const id = String(m.id); ids.push(id);
+      await Match.updateOne({ externalId: id, status: 'upcoming' }, { live: true, liveHome: num(m.score?.fullTime?.home), liveAway: num(m.score?.fullTime?.away), liveMinute: m.status === 'PAUSED' ? 45 : num(m.minute) });
+    }
+    await Match.updateMany({ live: true, externalId: { $nin: ids } }, { live: false });
+    return { live: ids.length };
+  } catch (e) { console.error('[fixtures] live:', e.message); return { error: e.message }; }
+  finally { liveRunning = false; }
+}
+module.exports = { syncLive, sync };

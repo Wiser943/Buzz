@@ -37,7 +37,12 @@ const userSchema = new mongoose.Schema({
   gamePoints: { type: Number, default: 0 },
   gameDaily: { day: { type: Number, default: null }, points: { type: Number, default: 0 } },
   aiUsage: { day: { type: Number, default: null }, count: { type: Number, default: 0 } },
-  avatarSettings: { type: mongoose.Schema.Types.Mixed, default: {} }
+  avatarSettings: { type: mongoose.Schema.Types.Mixed, default: {} },
+  lastCheckIn: { type: String, default: '' },
+  checkInStreak: { type: Number, default: 0 },
+  referralCode: { type: String, index: { unique: true, sparse: true } },
+  referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  referralCount: { type: Number, default: 0 }
 }, { timestamps: true });
 userSchema.methods.canUploadVideo = function () {
   return this.isVerified || (this.subscription?.plan === 'premium' && this.subscription?.status === 'active');

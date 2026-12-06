@@ -29,10 +29,16 @@
     s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(client);
     document.head.append(s);
   }
+  const modsMode = () => (adCfg && adCfg.mods && adCfg.mods.mode) || 'adsense';
+  const hasModAds = () => { const m = modsMode(); return m !== 'none' && ((m !== 'custom' && !!(adCfg && adCfg.adsense)) || (m !== 'adsense' && !!(adCfg && adCfg.mods && adCfg.mods.custom))); };
   function adUnit(slot, cls = '') {
-    const c = adCfg && adCfg.adsense;
-    if (!c || !slot) return '';
-    return `<div class="gads app-ad ${cls}"><small class="muted">Advertisement</small><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(c.client)}" data-ad-slot="${esc(slot)}" data-ad-format="auto" data-full-width-responsive="true"></ins></div>`;
+    if (!adCfg) return '';
+    const m = modsMode(), c = adCfg.adsense, cu = adCfg.mods && adCfg.mods.custom;
+    let out = '';
+    if ((m === 'adsense' || m === 'both') && c && slot) out += `<div class="gads app-ad ${cls}"><small class="muted">Advertisement</small><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(c.client)}" data-ad-slot="${esc(slot)}" data-ad-format="auto" data-full-width-responsive="true"></ins></div>`;
+    // another ad network: its banner code runs inside a sandboxed frame so it cannot touch the rest of the page
+    if ((m === 'custom' || m === 'both') && cu) out += `<div class="gads app-ad ${cls}"><small class="muted">Advertisement</small><iframe class="custom-ad" title="Advertisement" loading="lazy" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" style="width:100%;height:${cu.height}px;border:0;background:transparent" srcdoc="${esc('<!doctype html><html><body style=&quot;margin:0;display:flex;justify-content:center&quot;>' + cu.html + '</body></html>')}"></iframe></div>`;
+    return out;
   }
   function pushAds(root) {
     const c = adCfg && adCfg.adsense; if (!c || !root) return;
@@ -47,14 +53,14 @@
   // Without AdSense configured the download starts immediately, as before.
   async function triggerAppDownload(appId, btnEl, countEl) {
     const cfg = await getAdCfg();
-    if (!cfg.adsense) return startAppDownload(appId, btnEl, countEl);
+    if (!hasModAds()) return startAppDownload(appId, btnEl, countEl);
     const app = allApps.find(a => a._id === appId || a.slug === appId) || (window.__currentApp && (window.__currentApp._id === appId ? window.__currentApp : null)) || { _id: appId, title: 'Your download' };
     openDownloadGate(app, countEl);
   }
 
   function openDownloadGate(app, countEl) {
     document.getElementById('dlGate')?.remove();
-    const c = adCfg.adsense, total = c.downloadWait || 5;
+    const c = adCfg.adsense || {}, total = (adCfg.mods && adCfg.mods.wait) || c.downloadWait || 5;
     const back = document.createElement('div');
     back.className = 'dl-gate-back'; back.id = 'dlGate';
     back.innerHTML = `
@@ -206,9 +212,9 @@
   window.__renderAppCard = renderAppCard;
 
   /* ---------- request an app / report a problem / reviews ---------- */
-  function openRequestSheet() {
+  function openRequestSheet(prefill = '') {
     const l = sheet(`<h3 class="sh-title">Request an app or game</h3><div class="bz-form">
-      <label>App or game name<input id="rqName" maxlength="100" placeholder="e.g. GTA San Andreas"></label>
+      <label>App or game name<input id="rqName" maxlength="100" placeholder="e.g. GTA San Andreas" value="${esc(prefill)}"></label>
       <label>Details (version, what mod you want)<textarea id="rqDet" rows="3" maxlength="500"></textarea></label>
       <label>Email (optional, so we can tell you when it is added)<input id="rqMail" type="email" maxlength="120"></label>
       <button class="go" id="rqGo">Send request</button></div>`);
@@ -318,9 +324,12 @@
         featHost.innerHTML = renderFeaturedBanner(showFeat);
 
         grid.innerHTML = filtered.length
-          ? filtered.map((a, i) => renderAppCard(a) + (!q && (i + 1) % 6 === 0 && adCfg && adCfg.adsense ? adUnit(adCfg.adsense.appsSlot, 'in-grid') : '')).join('')
-          : `<div class="feed-empty" style="grid-column:1/-1">No modded apps match your filter yet. Check back soon!</div>`;
+          ? filtered.map((a, i) => renderAppCard(a) + (!q && (i + 1) % 6 === 0 && hasModAds() ? adUnit(adCfg.adsense && adCfg.adsense.appsSlot, 'in-grid') : '')).join('')
+          : q
+            ? `<div class="app-none" style="grid-column:1/-1"><h3>We don't have “${esc(q)}” yet</h3><p class="muted">Nothing on this site matches your search. You can ask us to add it, or get the official version from Google Play.</p><button class="stem-btn-glow full-w" id="noneRequest">${ico('plus-circle')} Request this app</button><a class="app-none-play" href="https://play.google.com/store/search?q=${encodeURIComponent(q.replace(/\b(modded|mod|apk|hack(ed)?|cracked|premium|unlocked|unlimited)\b/gi, ' ').replace(/\s+/g, ' ').trim() || q)}&c=apps" target="_blank" rel="noopener noreferrer">${ico('external-link')} Search “${esc(q)}” on Google Play <small>(official app, not a mod)</small></a></div>`
+            : `<div class="feed-empty" style="grid-column:1/-1">No modded apps match your filter yet. Check back soon!</div>`;
 
+        $('#noneRequest')?.addEventListener('click', () => openRequestSheet(q));
         wireAppInteractions(document.querySelector('.apps-page'));
         pushAds(grid);
         refreshIcons();
@@ -424,6 +433,15 @@
 
             ${adUnit(adCfg && adCfg.adsense && adCfg.adsense.appsSlot, 'in-detail')}
 
+            ${(app.testedOn || app.checksum) ? `
+              <section class="app-detail-card trust-card">
+                <h3>${ico('shield-check')} Trust &amp; safety</h3>
+                ${app.testedOn ? `<div class="trust-row">✅ Tested on <b>${esc(app.testedOn)}</b></div>` : ''}
+                <div class="trust-row">📦 File size: <b>${esc(app.fileSize || 'Varies')}</b></div>
+                ${app.checksum ? `<div class="trust-row">🔐 SHA-256 <button class="app-report-btn" id="copySum" style="margin-left:6px">Copy</button><br><code class="sum">${esc(app.checksum)}</code></div>` : ''}
+                <small class="muted">After downloading, compare the file's checksum with the one above to be sure it was not changed.</small>
+              </section>` : ''}
+
             ${(app.modFeatures || []).length ? `
               <section class="app-detail-card">
                 <h3>${ico('sparkles')} Mod Features</h3>
@@ -470,6 +488,7 @@
         `;
 
         $('#appReportBtn').onclick = () => openReportSheet(app);
+        $('#copySum')?.addEventListener('click', () => navigator.clipboard?.writeText(app.checksum).then(() => notify('Checksum copied')));
         loadReviews(app);
         $('#detailDownloadBtn').onclick = () => {
           triggerAppDownload(app._id, $('#detailDownloadBtn'), $('#detailDlCount'));

@@ -87,9 +87,9 @@ screens.sports = {
     };
     const card = (m, pts) => {
       const mp = m.myPrediction, fin = m.status === 'finished';
-      const mid = fin ? `<span class="score">${m.homeScore} – ${m.awayScore}</span>` : m.locked ? '<span class="score">vs</span>' : `<span class="pick"><input class="pi" type="number" inputmode="numeric" min="0" max="30" data-s="home" value="${mp ? mp.home : ''}"><i>–</i><input class="pi" type="number" inputmode="numeric" min="0" max="30" data-s="away" value="${mp ? mp.away : ''}"></span>`;
+      const mid = fin ? `<span class="score">${m.homeScore} – ${m.awayScore}</span>` : m.locked ? (m.live ? `<span class="score live">${m.liveHome ?? 0} – ${m.liveAway ?? 0}</span>` : '<span class="score">vs</span>') : `<span class="pick"><input class="pi" type="number" inputmode="numeric" min="0" max="30" data-s="home" value="${mp ? mp.home : ''}"><i>–</i><input class="pi" type="number" inputmode="numeric" min="0" max="30" data-s="away" value="${mp ? mp.away : ''}"></span>`;
       const foot = !m.locked ? `<button class="predict" data-id="${m._id}">${mp ? 'Update pick' : 'Predict'}</button>` : mp ? `<small class="muted">Your pick ${mp.home}–${mp.away}${fin ? ` · ${mp.points ? '+' + mp.points + ' pts' : '0 pts'}` : ''}</small>` : '<small class="muted">No pick</small>';
-      return `<div class="mc" data-m="${m._id}"><small class="muted">${esc(m.league)}${m.league ? ' · ' : ''}${when(m.kickoff)}</small><div class="mc-row">${team(m.home, m.homeCrest)}${mid}${team(m.away, m.awayCrest)}</div>${foot}</div>`;
+      return `<div class="mc" data-m="${m._id}"><small class="muted">${esc(m.league)}${m.league ? ' · ' : ''}${when(m.kickoff)}</small>${m.live && !fin ? `<b class="live-badge">● LIVE${m.liveMinute ? ' ' + m.liveMinute + "'" : ''}</b>` : ''}<div class="mc-row">${team(m.home, m.homeCrest)}${mid}${team(m.away, m.awayCrest)}</div>${foot}<button class="mc-chat" data-chat="${m._id}">💬 Match chat</button></div>`;
     };
     async function fixtures() {
       try {

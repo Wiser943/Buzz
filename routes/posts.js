@@ -47,9 +47,17 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
 });
 router.post('/', auth, rateLimit({ windowMs: 3600e3, max: 40, by: 'user', message: 'Posting limit reached. Try again later.' }), async (req, res, next) => {
   try {
-    const { text = '', media = [], mediaType = 'none', communityId, threadOf } = req.body || {};
+    const { text = '', media = [], mediaType = 'none', communityId, threadOf, poll: pollIn } = req.body || {};
+    let poll;
+    if (pollIn && Array.isArray(pollIn.options)) {
+      const opts = pollIn.options.map(o => String(o || '').trim().slice(0, 60)).filter(Boolean);
+      if (opts.length < 2 || opts.length > 4) return res.status(400).json({ error: 'A poll needs 2 to 4 options.' });
+      if (new Set(opts.map(o => o.toLowerCase())).size !== opts.length) return res.status(400).json({ error: 'Poll options must be different.' });
+      const hrs = [24, 72, 168].includes(Number(pollIn.hours)) ? Number(pollIn.hours) : 24;
+      poll = { options: opts.map(t => ({ text: t, votes: 0 })), endsAt: new Date(Date.now() + hrs * 3600e3) };
+    }
     const cleanText = typeof text === 'string' ? text.trim() : '';
-    if (!cleanText && (!Array.isArray(media) || !media.length)) return res.status(400).json({ error: 'A post needs text or media.' });
+    if (!cleanText && !poll && (!Array.isArray(media) || !media.length)) return res.status(400).json({ error: 'A post needs text or media.' });
     if (cleanText.length > 5000) return res.status(400).json({ error: 'Post text is too long.' });
     if (!['none', 'image', 'video'].includes(mediaType)) return res.status(400).json({ error: 'Invalid media type.' });
     if (mediaType === 'video' && !req.user.canUploadVideo()) return res.status(403).json({ error: 'Video upload requires active Premium or a Verified badge.' });
@@ -66,7 +74,7 @@ router.post('/', auth, rateLimit({ windowMs: 3600e3, max: 40, by: 'user', messag
       if (root.threadCount >= 24) return res.status(400).json({ error: 'A thread can have up to 25 posts.' });
       community = root.community;
     }
-    const post = await Post.create({ author: req.user._id, text: cleanText, media, mediaType, community, threadRoot: root ? root._id : null });
+    const post = await Post.create({ author: req.user._id, text: cleanText, media, mediaType, community, poll, threadRoot: root ? root._id : null });
     if (root) await Post.updateOne({ _id: root._id }, { $inc: { threadCount: 1 } });
     streak.touch(req.user._id); notifyMentions(cleanText, req.user._id, post._id);
     await autoReport({ targetType: 'post', targetUser: req.user._id, targetPost: post._id, flags: sc.flags });
@@ -196,4 +204,25 @@ router.post('/:id/comments/:cid/vote', auth, rateLimit({ max: 120, by: 'user' })
     res.json({ score: c.up.length - c.down.length, myVote: dir });
   } catch (err) { next(err); }
 });
+// Poll voting: one vote per person; results are the option counters stored on the post.
+router.post('/:id/vote', auth, rateLimit({ windowMs: 600e3, max: 60, by: 'user' }), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Poll not found.' });
+    const PollVote = require('../models/PollVote');
+    const p = await Post.findById(req.params.id).select('poll status');
+    if (!p || p.status !== 'published' || !p.poll || !p.poll.options.length) return res.status(404).json({ error: 'Poll not found.' });
+    if (p.poll.endsAt && p.poll.endsAt < new Date()) return res.status(400).json({ error: 'This poll has ended.' });
+    const opt = Math.floor(Number(req.body?.option));
+    if (!(opt >= 0 && opt < p.poll.options.length)) return res.status(400).json({ error: 'Pick one of the options.' });
+    try { await PollVote.create({ post: p._id, user: req.user._id, option: opt }); await Post.updateOne({ _id: p._id }, { $inc: { ['poll.options.' + opt + '.votes']: 1 } }); }
+    catch (e) { if (e.code !== 11000) throw e; }
+    const mine = (await PollVote.findOne({ post: p._id, user: req.user._id }).lean())?.option;
+    const fresh = await Post.findById(p._id).select('poll').lean();
+    res.json({ poll: fresh.poll, mine });
+  } catch (e) { next(e); }
+});
+router.get('/:id/vote', auth, async (req, res, next) => {
+  try { if (!mongoose.isValidObjectId(req.params.id)) return res.json({ mine: null }); const v = await require('../models/PollVote').findOne({ post: req.params.id, user: req.user._id }).lean(); res.json({ mine: v ? v.option : null }); } catch (e) { next(e); }
+});
+
 module.exports = router;

@@ -11,6 +11,7 @@ const postSchema = new mongoose.Schema({
   isRepost: { type: Boolean, default: false },
   repostOf: { type: mongoose.Schema.Types.ObjectId, ref: 'Post', default: null },
   repostsCount: { type: Number, default: 0 },
+  poll: { type: { options: [{ text: { type: String, maxlength: 60 }, votes: { type: Number, default: 0 }, _id: false }], endsAt: Date }, default: undefined },
   pinned: { type: Boolean, default: false },
   threadRoot: { type: mongoose.Schema.Types.ObjectId, ref: 'Post', default: null, index: true },
   threadCount: { type: Number, default: 0 },

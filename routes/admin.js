@@ -27,6 +27,17 @@ const rateLimit = require('../middleware/rateLimit');
 const digest = s => crypto.createHash('sha256').update(String(s)).digest();
 const same = (a, b) => crypto.timingSafeEqual(digest(a), digest(b));
 const Setting = require('../models/Setting');
+// ---- Optional 2-step login (TOTP, works with Google Authenticator / Authy / Microsoft Authenticator) ----
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const b32enc = buf => { let bits = '', out = ''; for (const b of buf) bits += b.toString(2).padStart(8, '0'); for (let i = 0; i < bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2)]; return out; };
+const b32dec = s => { let bits = ''; for (const c of String(s).replace(/=+$/, '').toUpperCase()) { const v = B32.indexOf(c); if (v >= 0) bits += v.toString(2).padStart(5, '0'); } const out = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(out); };
+const hotp = (key, n) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); const h = crypto.createHmac('sha1', key).update(b).digest(), o = h[19] & 15; return String((((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, '0'); };
+const totpOk = (secret, code) => { code = String(code || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) return false; const key = b32dec(secret), c = Math.floor(Date.now() / 30000); return [-1, 0, 1].map(d => same(hotp(key, c + d), code)).some(Boolean); };
+async function twoFaSecret() {
+  if (process.env.ADMIN_DISABLE_2FA === '1') return '';
+  if (process.env.ADMIN_TOTP_SECRET) return process.env.ADMIN_TOTP_SECRET;
+  const s = await Setting.findOne({ key: 'adminTotpSecret' }).lean(); return (s && s.value) || '';
+}
 const PORTAL_EMAIL = 'portal-admin@buzzer.internal';
 // The password can be changed from the portal; the new one is stored (bcrypt) and wins over ADMIN_PASSWORD.
 // To go back to the Render value (e.g. you forgot the new one), set ADMIN_FORCE_ENV=1 and redeploy.
@@ -59,6 +70,11 @@ router.post('/login', rateLimit({ windowMs: 15 * 60000, max: 8, message: 'Too ma
     const b = req.body || {};
     const okUser = same(String(b.username || '').trim().toLowerCase(), U.toLowerCase()), okPass = await passwordOk(b.password);
     if (!(okUser && okPass)) return res.status(401).json({ error: 'Incorrect username or password.' });
+    const sec = await twoFaSecret();
+    if (sec) {
+      if (!b.code) return res.json({ need2fa: true });
+      if (!totpOk(sec, b.code)) return res.status(401).json({ error: 'That 2-step code is not correct.', need2fa: true });
+    }
     const admin = await portalAdmin();
     const token = jwt.sign({ sub: admin._id.toString() }, process.env.JWT_SECRET, { expiresIn: '12h' });
     res.json({ token, user: { id: admin._id, username: U, role: 'admin' } });
@@ -264,6 +280,53 @@ router.patch('/inbox/:id', async (req, res, next) => {
 });
 router.delete('/inbox/:id', async (req, res, next) => {
   try { await Inbox.findByIdAndDelete(req.params.id); res.json({ ok: true }); } catch (e) { next(e); }
+});
+
+// ---------- 2-step login setup ----------
+router.get('/2fa', async (_req, res, next) => { try { const s = await twoFaSecret(); res.json({ enabled: !!s, source: process.env.ADMIN_TOTP_SECRET ? 'env' : 'portal', disabledByEnv: process.env.ADMIN_DISABLE_2FA === '1' }); } catch (e) { next(e); } });
+router.post('/2fa/start', allow('admin'), async (_req, res, next) => {
+  try {
+    if (await twoFaSecret()) return res.status(400).json({ error: '2-step login is already on.' });
+    const secret = b32enc(crypto.randomBytes(20));
+    await Setting.findOneAndUpdate({ key: 'adminTotpPending' }, { value: secret }, { upsert: true });
+    res.json({ secret, uri: `otpauth://totp/Buzzer%20Admin?secret=${secret}&issuer=Buzzer` });
+  } catch (e) { next(e); }
+});
+router.post('/2fa/confirm', allow('admin'), rateLimit({ windowMs: 15 * 60000, max: 10 }), async (req, res, next) => {
+  try {
+    const p = await Setting.findOne({ key: 'adminTotpPending' }).lean();
+    if (!p || !p.value) return res.status(400).json({ error: 'Start the setup first.' });
+    if (!totpOk(p.value, req.body?.code)) return res.status(400).json({ error: 'That code is not correct. Check the time on your phone and try again.' });
+    await Setting.findOneAndUpdate({ key: 'adminTotpSecret' }, { value: p.value }, { upsert: true });
+    await Setting.deleteOne({ key: 'adminTotpPending' });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+router.post('/2fa/disable', allow('admin'), rateLimit({ windowMs: 15 * 60000, max: 8 }), async (req, res, next) => {
+  try {
+    if (process.env.ADMIN_TOTP_SECRET) return res.status(400).json({ error: '2-step login is set in Render (ADMIN_TOTP_SECRET). Remove it there.' });
+    const sec = await twoFaSecret(); if (!sec) return res.json({ ok: true });
+    if (!(await passwordOk(req.body?.password)) || !totpOk(sec, req.body?.code)) return res.status(401).json({ error: 'Password or code is not correct.' });
+    await Setting.deleteOne({ key: 'adminTotpSecret' });
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+// ---------- Backup: everything important as one JSON file (password hashes are never included) ----------
+router.get('/export', allow('admin'), rateLimit({ windowMs: 3600e3, max: 6 }), async (_req, res, next) => {
+  try {
+    const sets = [['users', require('../models/User'), '-passwordHash -resetToken -verifyToken'], ['posts', require('../models/Post')], ['comments', require('../models/Comment')], ['modApps', ModApp], ['appReviews', AppReview], ['inbox', Inbox], ['matches', Match], ['predictions', Prediction], ['communities', require('../models/Community')], ['memberships', require('../models/Membership')], ['opportunities', require('../models/Opportunity')], ['leagues', require('../models/League')]];
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="buzzer-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+    res.write(`{"exportedAt":${JSON.stringify(new Date().toISOString())},"collections":{`);
+    let firstSet = true;
+    for (const [name, Model, sel] of sets) {
+      res.write((firstSet ? '' : ',') + JSON.stringify(name) + ':['); firstSet = false;
+      let first = true;
+      for await (const doc of Model.find().select(sel || '').lean().cursor()) { res.write((first ? '' : ',') + JSON.stringify(doc)); first = false; }
+      res.write(']');
+    }
+    res.end('}}');
+  } catch (e) { if (res.headersSent) return res.end(); next(e); }
 });
 
 module.exports = router;

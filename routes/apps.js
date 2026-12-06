@@ -26,6 +26,12 @@ function countsAsNew(ip, id) {
   if (recentDl.size > 5000) for (const [kk, tt] of recentDl) if (now - tt > 6 * 3600e3) recentDl.delete(kk);
   return true;
 }
+function parseStatus(b) {
+  if (b.status === 'scheduled') { const t = Date.parse(b.publishAt); if (!isNaN(t) && t > Date.now()) return { status: 'scheduled', publishAt: new Date(t) }; }
+  return { status: b.status === 'draft' ? 'draft' : 'published', publishAt: null };
+}
+const cleanSum = v => /^[a-f0-9]{64}$/i.test(String(v || '').trim()) ? String(v).trim().toLowerCase() : '';
+const cleanDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '').trim()) ? String(v).trim() : '';
 const announce = app => push.notifyTopic('apps', { title: 'New mod: ' + app.title, body: String((app.modFeatures || [])[0] || app.description || 'Tap to see the details and download.').slice(0, 110), url: '/apps/' + app.slug, tag: 'mod-' + app._id, image: app.logoUrl || undefined }).catch(() => {});
 
 const esc = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -175,10 +181,28 @@ router.post('/admin/upload-package', auth, isStaffReq, (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Choose a package file (.apk, .zip, .ipa, .exe).' });
     const mb = (req.file.size / (1024 * 1024)).toFixed(1) + ' MB';
     try {
+      const sha256 = await new Promise((ok, no) => { const h = crypto.createHash('sha256'); require('fs').createReadStream(req.file.path).on('data', d => h.update(d)).on('end', () => ok(h.digest('hex'))).on('error', no); });
       const url = storage.enabled() ? await storage.putFile(req.file.path, 'mods/' + req.file.filename, req.file.mimetype) : `/uploads/${req.file.filename}`;
-      res.status(201).json({ url, fileSize: mb, originalName: req.file.originalname, permanent: storage.mode() !== 'ephemeral' });
+      res.status(201).json({ url, sha256, fileSize: mb, originalName: req.file.originalname, permanent: storage.mode() !== 'ephemeral' });
     } catch (e) { res.status(502).json({ error: 'Could not store the file: ' + (e.message || 'storage error') }); }
   });
+});
+
+// POST /api/apps/admin/bulk - publish / draft / feature / unfeature / delete many at once
+router.post('/admin/bulk', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).filter(i => mongoose.isValidObjectId(i)).slice(0, 200), action = req.body?.action;
+    if (!ids.length) return res.status(400).json({ error: 'Select at least one app.' });
+    if (!dbReady()) return res.status(503).json({ error: 'Database is not connected.' });
+    const q = { _id: { $in: ids } }; let r;
+    if (action === 'publish') { const was = await ModApp.find({ ...q, status: { $ne: 'published' } }); r = await ModApp.updateMany(q, { status: 'published', publishAt: null }); was.forEach(a => announce(a)); }
+    else if (action === 'draft') r = await ModApp.updateMany(q, { status: 'draft', publishAt: null });
+    else if (action === 'feature') r = await ModApp.updateMany(q, { featured: true });
+    else if (action === 'unfeature') r = await ModApp.updateMany(q, { featured: false });
+    else if (action === 'delete') r = await ModApp.deleteMany(q);
+    else return res.status(400).json({ error: 'Unknown action.' });
+    res.json({ ok: true, count: r.modifiedCount ?? r.deletedCount ?? 0 });
+  } catch (e) { next(e); }
 });
 
 // POST /api/apps - Create a new modded app
@@ -209,7 +233,9 @@ router.post('/', auth, isStaffReq, async (req, res, next) => {
       rating: Math.min(5, Math.max(1, Number(b.rating) || 4.8)),
       featured: !!b.featured,
       versions: parseVersions(b.versions),
-      status: b.status === 'draft' ? 'draft' : 'published',
+      testedOn: cleanDate(b.testedOn),
+      checksum: cleanSum(b.checksum),
+      ...parseStatus(b),
       createdBy: req.user._id
     };
 
@@ -252,7 +278,9 @@ router.put('/:id', auth, isStaffReq, async (req, res, next) => {
     if (b.rating !== undefined) updates.rating = Math.min(5, Math.max(1, Number(b.rating) || 4.8));
     if (b.featured !== undefined) updates.featured = !!b.featured;
     if (b.versions !== undefined) updates.versions = parseVersions(b.versions);
-    if (b.status !== undefined) updates.status = b.status === 'draft' ? 'draft' : 'published';
+    if (b.status !== undefined) Object.assign(updates, parseStatus(b));
+    if (b.testedOn !== undefined) updates.testedOn = cleanDate(b.testedOn);
+    if (b.checksum !== undefined) updates.checksum = cleanSum(b.checksum);
 
     if (!dbReady()) {
       const idx = memoryApps.findIndex(a => a._id === req.params.id || a.slug === req.params.id);

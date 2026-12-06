@@ -85,6 +85,10 @@
               <label>Password</label>
               <input name="password" type="password" required placeholder="••••••••" autocomplete="current-password">
             </div>
+            <div class="adm-field" id="admCodeWrap" hidden>
+              <label>2-Step Code (from your authenticator app)</label>
+              <input name="code" id="admCode" inputmode="numeric" maxlength="7" placeholder="123456" autocomplete="one-time-code">
+            </div>
             <div class="adm-err" id="admLoginErr">${errMsg}</div>
             <button class="btn-primary full" id="admLoginBtn" type="submit">${ico('shield-check')} Sign In to Admin</button>
           </form>
@@ -104,6 +108,7 @@
       try {
         const fd = Object.fromEntries(new FormData(e.target).entries());
         const d = await api('/api/admin/login', 'POST', fd);
+        if (d.need2fa) { document.getElementById('admCodeWrap').hidden = false; document.getElementById('admCode').focus(); err.textContent = 'Enter the 6-digit code from your authenticator app.'; btn.disabled = false; return; }
         localStorage.setItem(TOKEN_KEY, d.token);
         me = d.user;
         renderPortal();
@@ -259,11 +264,13 @@
               <button class="btn-primary btn-sm" id="cardAddApp">${ico('plus')} Upload New Mod App</button>
             </div>
             ${cachedApps.length ? `
+              <div id="bulkBar" class="row-actions" hidden style="margin:0 0 10px;align-items:center"><b id="bkCount" style="font-size:13px"></b>
+                <button class="btn-primary btn-sm" data-bulk="publish">Publish</button><button class="btn-outline btn-sm" data-bulk="draft">Hide (draft)</button><button class="btn-outline btn-sm" data-bulk="feature">Feature</button><button class="btn-outline btn-sm" data-bulk="unfeature">Unfeature</button><button class="btn-danger btn-sm" data-bulk="delete">Delete</button></div>
               <div class="table-wrap">
                 <table class="adm-table">
                   <thead>
                     <tr>
-                      <th>App / Game</th>
+                      <th style="width:28px"><input type="checkbox" id="bkAll" aria-label="Select all"></th><th>App / Game</th>
                       <th>Category &amp; Platform</th>
                       <th>Version &amp; Size</th>
                       <th>Downloads</th>
@@ -274,6 +281,7 @@
                   <tbody>
                     ${cachedApps.map(a => `
                       <tr>
+                        <td data-label=""><input type="checkbox" class="bkSel" value="${a._id}" aria-label="Select"></td>
                         <td>
                           <div class="app-cell">
                             <img class="app-thumb" src="${esc(a.logoUrl || '/icon-192.png')}" alt="" onerror="this.src='/icon-192.png'">
@@ -283,16 +291,16 @@
                             </div>
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Category / platform">
                           <span class="pill green">${esc(a.category)}</span>
                           <div style="margin-top:4px;font-size:11px;color:var(--muted)">${esc(a.platform || 'Android APK')}</div>
                         </td>
-                        <td>
+                        <td data-label="Version / size">
                           <b>${esc(a.version)}</b>
                           <div style="font-size:11px;color:var(--muted)">${esc(a.fileSize)}</div>
                         </td>
-                        <td><b>${(a.downloadsCount || 0).toLocaleString()}</b></td>
-                        <td><span class="pill ${a.status === 'published' ? 'green' : ''}">${esc(a.status)}</span></td>
+                        <td data-label="Downloads"><b>${(a.downloadsCount || 0).toLocaleString()}</b></td>
+                        <td data-label="Status"><span class="pill ${a.status === 'published' ? 'green' : ''}">${esc(a.status)}</span></td>
                         <td>
                           <div class="row-actions">
                             <button class="btn-outline btn-sm" data-edit-app="${a._id}">${ico('edit-3')} Edit</button>
@@ -308,6 +316,17 @@
           </div>
         `;
         document.getElementById('cardAddApp').onclick = () => openAppModal();
+        {
+          const bar = document.getElementById('bulkBar'), sels = () => [...document.querySelectorAll('.bkSel')], picked = () => sels().filter(x => x.checked).map(x => x.value);
+          const sync = () => { if (!bar) return; const n = picked().length; bar.hidden = !n; document.getElementById('bkCount').textContent = n + ' selected'; };
+          sels().forEach(x => x.onchange = sync);
+          const all = document.getElementById('bkAll'); if (all) all.onchange = () => { sels().forEach(x => x.checked = all.checked); sync(); };
+          document.querySelectorAll('[data-bulk]').forEach(b => b.onclick = async () => {
+            const ids = picked(), action = b.dataset.bulk;
+            if (action === 'delete' && !confirm('Delete ' + ids.length + ' app(s)? This cannot be undone.')) return;
+            try { const r = await api('/api/apps/admin/bulk', 'POST', { ids, action }); notify(r.count + ' updated'); loaders.apps(); } catch (e) { notify(e.message); }
+          });
+        }
         paintAppStats();
         body.querySelectorAll('[data-edit-app]').forEach(b => {
           b.onclick = () => {
@@ -593,6 +612,11 @@
             ${row(h.imageHost, 'Image hosting', 'Set IMGBB_API_KEY, or use the S3 storage above.')}
             ${row(h.footballData, 'Fixtures feed', 'Set FOOTBALL_DATA_API_KEY to load matches and team logos automatically.')}
           </div>
+          <div class="adm-card" id="tfaCard"><h3>${ico('shield-check')} 2-step login</h3><div id="tfaBody" style="margin-top:8px">Loading…</div></div>
+          <div class="adm-card"><h3>${ico('download')} Backup</h3>
+            <p style="color:var(--muted);font-size:13px;margin:6px 0 12px">Download your users, posts, mod apps, matches and more as one JSON file (password hashes are never included). Do this regularly and keep the file somewhere safe.</p>
+            <button class="btn-primary btn-sm" id="bkGo">${ico('download')} Download backup</button>
+          </div>
           <div class="adm-card"><h3>${ico('key-round')} Change admin password</h3>
             <p style="color:var(--muted);font-size:13px;margin:6px 0 12px">The username stays the one in Render (ADMIN_USERNAME). A password changed here is saved in the database and replaces ADMIN_PASSWORD. If you ever forget it, set ADMIN_FORCE_ENV=1 in Render and redeploy to go back to the Render password.</p>
             <div class="adm-grid-2">
@@ -602,6 +626,34 @@
             </div>
             <button class="btn-primary btn-sm" id="pwGo">Change password</button>
           </div>`;
+        document.getElementById('bkGo').onclick = async () => {
+          const b = document.getElementById('bkGo'); b.disabled = true;
+          try {
+            const r = await fetch('/api/admin/export', { headers: { Authorization: 'Bearer ' + token() } });
+            if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Backup failed');
+            const url = URL.createObjectURL(await r.blob()), a = document.createElement('a'); a.href = url; a.download = 'buzzer-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+          } catch (e) { notify(e.message); }
+          b.disabled = false;
+        };
+        (async function tfa() {
+          const box = document.getElementById('tfaBody');
+          try {
+            const s = await api('/api/admin/2fa');
+            if (s.enabled) {
+              box.innerHTML = `<p style="margin:0 0 10px">✅ 2-step login is <b>on</b>${s.source === 'env' ? ' (set in Render)' : ''}.</p>${s.source === 'env' ? '' : `<div class="adm-grid-2"><div class="adm-field"><label>Password</label><input id="tfOffPw" type="password"></div><div class="adm-field"><label>Current code</label><input id="tfOffCode" inputmode="numeric" maxlength="7"></div></div><button class="btn-danger btn-sm" id="tfOff">Turn off</button>`}`;
+              document.getElementById('tfOff')?.addEventListener('click', async () => { try { await api('/api/admin/2fa/disable', 'POST', { password: document.getElementById('tfOffPw').value, code: document.getElementById('tfOffCode').value }); notify('2-step login turned off'); loaders.settings(); } catch (e) { notify(e.message); } });
+            } else {
+              box.innerHTML = `<p style="color:var(--muted);font-size:13px;margin:0 0 10px">Adds a 6-digit code from Google Authenticator, Authy or Microsoft Authenticator to every admin sign-in. If you ever lose your phone, set ADMIN_DISABLE_2FA=1 in Render and redeploy.</p><button class="btn-primary btn-sm" id="tfOn">Set up 2-step login</button>`;
+              document.getElementById('tfOn').onclick = async () => {
+                try {
+                  const d = await api('/api/admin/2fa/start', 'POST', {});
+                  box.innerHTML = `<p style="margin:0 0 8px">1. In your authenticator app choose <b>Add account → Enter a setup key</b>.</p><p style="margin:0 0 8px">2. Account: <b>Buzzer Admin</b> · Key:</p><div style="padding:10px;border:1px dashed var(--line);border-radius:10px;font-family:monospace;letter-spacing:2px;word-break:break-all;user-select:all">${esc(d.secret)}</div><p style="margin:10px 0 8px">3. Type the 6-digit code the app shows:</p><div class="adm-field"><input id="tfCode" inputmode="numeric" maxlength="7" placeholder="123456"></div><button class="btn-primary btn-sm" id="tfOk">Turn on</button>`;
+                  document.getElementById('tfOk').onclick = async () => { try { await api('/api/admin/2fa/confirm', 'POST', { code: document.getElementById('tfCode').value }); notify('2-step login is on'); loaders.settings(); } catch (e) { notify(e.message); } };
+                } catch (e) { notify(e.message); }
+              };
+            }
+          } catch (e) { box.textContent = e.message; }
+        })();
         document.getElementById('pwGo').onclick = async () => {
           const cur = document.getElementById('pwCur').value, n1 = document.getElementById('pwNew').value, n2 = document.getElementById('pwNew2').value;
           if (n1 !== n2) return notify('The new passwords do not match');
@@ -751,7 +803,12 @@
               <select name="status">
                 <option value="published" ${existing?.status !== 'draft' ? 'selected' : ''}>Published (Live)</option>
                 <option value="draft" ${existing?.status === 'draft' ? 'selected' : ''}>Draft (Hidden)</option>
+                <option value="scheduled" ${existing?.status === 'scheduled' ? 'selected' : ''}>Scheduled (goes live automatically)</option>
               </select>
+            </div>
+            <div class="adm-field">
+              <label>Publish at (used when Scheduled)</label>
+              <input name="publishAt" type="datetime-local" value="${existing?.publishAt ? new Date(new Date(existing.publishAt) - new Date(existing.publishAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''}">
             </div>
           </div>
 
@@ -807,6 +864,11 @@
           <div class="adm-field">
             <label>Description &amp; Install Guide</label>
             <textarea name="description" rows="4" placeholder="Describe the mod features and how users should install it...">${esc(existing?.description || '')}</textarea>
+          </div>
+
+          <div class="adm-grid-2">
+            <div class="adm-field"><label>Tested on (date, optional)</label><input name="testedOn" type="date" value="${esc(existing?.testedOn || '')}"></div>
+            <div class="adm-field"><label>SHA-256 checksum (auto-filled on APK upload)</label><input name="checksum" id="appSumInput" maxlength="64" value="${esc(existing?.checksum || '')}" placeholder="64 hex characters"></div>
           </div>
 
           <div class="adm-field">
@@ -913,6 +975,7 @@
         const res = await api('/api/apps/admin/upload-package', 'POST', fd);
         back.querySelector('#downloadUrlInput').value = res.url;
         if (!back.querySelector('#appSizeInput').value) back.querySelector('#appSizeInput').value = res.fileSize;
+        if (res.sha256) back.querySelector('#appSumInput').value = res.sha256;
         st.textContent = `Uploaded ${res.originalName} (${res.fileSize})`;
         notify('Package uploaded!');
       } catch (ex) { st.textContent = ex.message; notify(ex.message); }
@@ -939,6 +1002,9 @@
         modFeatures: fd.get('modFeatures'),
         description: fd.get('description'),
         versions: fd.get('versions'),
+        testedOn: fd.get('testedOn') || '',
+        checksum: fd.get('checksum') || '',
+        publishAt: fd.get('publishAt') ? new Date(fd.get('publishAt')).toISOString() : '',
         featured: fd.get('featured') === 'on'
       };
       try {

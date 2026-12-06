@@ -121,3 +121,9 @@ Live updates (SSE), search, real stories, reposts, comment voting + karma, commu
 - **Admin:** Inbox (reports, requests, contact messages), Setup & Security (setup check, change password), download stats.
 - **Alerts:** web push for new mods, 30-minute kickoff reminders and full-time results (needs the `VAPID_*` variables).
 - **Mobile:** More menu (grid icon in the top bar) reaches every section and the alert switches.
+
+## Round 3
+- **Engagement:** daily check-in streak (karma), invite links `/?ref=CODE` (+10 / +5 karma, max 20 invites), private prediction leagues, live scores and match chat, polls on posts, trending hashtags.
+- **Mods:** "Tested on" date and SHA-256 checksum (auto-filled when an APK is uploaded), scheduled publishing, bulk publish/hide/feature/delete.
+- **Admin:** optional 2-step login (authenticator app), one-click JSON backup, labelled mobile tables.
+- **Phones:** data saver mode, skeleton loading, language choice (Pidgin, Hausa, Yorùbá, Igbo; reviewed translations welcome).
