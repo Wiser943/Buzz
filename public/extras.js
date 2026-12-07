@@ -36,13 +36,18 @@
     const alerts = ['apps', 'matches'].map(t => `<button class="more-alert" data-t="${t}"><span>${t === 'apps' ? 'New mod apps' : 'Match alerts (kickoff & results)'}</span><i class="more-sw ${window.buzzerPush.has(t) ? 'on' : ''}"></i></button>`).join('');
     const saver = `<button class="more-alert" id="saverRow"><span>Data saver (smaller, lazy media)</span><i class="more-sw ${window.buzzerSaver.on() ? 'on' : ''}"></i></button>`;
     const lang = localStorage.getItem('buzzerLang') || 'en';
-    sheet(`<h3 class="sh-title">More</h3><div class="more-grid">${go.map(([v, i, n]) => `<button class="more-item" data-go="${v}"><i data-lucide="${i}"></i><span>${n}</span></button>`).join('')}<button class="more-item" data-act="leagues"><i data-lucide="swords"></i><span>Leagues</span></button><button class="more-item" data-act="invite"><i data-lucide="gift"></i><span>Invite &amp; earn</span></button></div><div class="more-sec">Alerts &amp; data</div>${alerts}${saver}<div class="more-sec">Language</div><div class="more-langs">${LANGS.map(([c, n]) => `<button class="more-lang ${c === lang ? 'on' : ''}" data-lang="${c}">${n}</button>`).join('')}</div><div class="more-links">${links.map(([h, n]) => `<a href="${h}">${n}</a>`).join('')}</div>`);
+    sheet(`<h3 class="sh-title">More</h3><div class="more-grid">${go.map(([v, i, n]) => `<button class="more-item" data-go="${v}"><i data-lucide="${i}"></i><span>${n}</span></button>`).join('')}<button class="more-item" data-act="reels"><i data-lucide="clapperboard"></i><span>Reels</span></button><button class="more-item" data-act="leagues"><i data-lucide="swords"></i><span>Leagues</span></button><button class="more-item" data-act="invite"><i data-lucide="gift"></i><span>Invite &amp; earn</span></button></div><div class="more-sec">Alerts &amp; data</div>${alerts}${saver}<div class="more-sec">Language</div><div class="more-langs">${LANGS.map(([c, n]) => `<button class="more-lang ${c === lang ? 'on' : ''}" data-lang="${c}">${n}</button>`).join('')}</div><div class="more-links">${links.map(([h, n]) => `<a href="${h}">${n}</a>`).join('')}</div>`);
     document.querySelectorAll('.more-item[data-go]').forEach(b => b.onclick = () => { closeSheets(); render(b.dataset.go); });
-    document.querySelectorAll('.more-item[data-act]').forEach(b => b.onclick = () => { b.dataset.act === 'invite' ? window.openInvite() : window.openLeagues(); });
+    document.querySelectorAll('.more-item[data-act]').forEach(b => b.onclick = () => { b.dataset.act === 'invite' ? window.openInvite() : b.dataset.act === 'reels' ? (closeSheets(), window.openReels && window.openReels()) : window.openLeagues(); });
     document.querySelectorAll('.more-alert[data-t]').forEach(b => b.onclick = async () => {
       try { const on = await window.buzzerPush.toggle(b.dataset.t); b.querySelector('.more-sw').classList.toggle('on', on); notify(on ? 'Alerts turned on' : 'Alerts turned off'); }
       catch (e) { notify(e.message); }
     });
+    if (localStorage.getItem('buzzerToken')) api('/api/engage/status').then(s => {
+      const row = document.createElement('button'); row.className = 'more-alert'; row.innerHTML = `<span>Weekly email digest</span><i class="more-sw ${s.digest ? 'on' : ''}"></i>`;
+      document.getElementById('saverRow').after(row);
+      row.onclick = async () => { try { const d = await api('/api/engage/digest', 'POST', { on: !row.querySelector('.more-sw').classList.contains('on') }); row.querySelector('.more-sw').classList.toggle('on', d.digest); notify(d.digest ? 'Weekly digest on' : 'Weekly digest off'); } catch (e) { notify(e.message); } };
+    }).catch(() => {});
     document.getElementById('saverRow').onclick = e => { const on = window.buzzerSaver.toggle(); e.currentTarget.querySelector('.more-sw').classList.toggle('on', on); notify(on ? 'Data saver on' : 'Data saver off'); };
     document.querySelectorAll('.more-lang').forEach(b => b.onclick = () => { localStorage.setItem('buzzerLang', b.dataset.lang); location.reload(); });
   }
@@ -92,7 +97,7 @@
       let s = await api('/api/engage/status');
       const draw = () => {
         card.hidden = false;
-        card.innerHTML = s.checkedInToday ? `<span>✅ Checked in today · <b>🔥 ${s.streak}-day streak</b></span><small>Come back tomorrow</small>` : `<span><b>Daily check-in</b> · 🔥 ${s.streak ? s.streak + '-day streak' : 'start a streak'}</span><button id="ciGo">Check in +${s.nextReward}</button>`;
+        card.innerHTML = s.checkedInToday ? `<span>✅ Checked in today · <b>🔥 ${s.streak}-day streak</b></span><small>Come back tomorrow</small>` : `<span><b>Daily check-in</b> · 🔥 ${s.streak ? s.streak + '-day streak' : 'start a streak'}</span><button id="ciGo">Check in${s.nextReward ? ' +' + s.nextReward : ''}</button>`;
         $q('#ciGo', card)?.addEventListener('click', async e => {
           e.currentTarget.disabled = true;
           try { const r = await api('/api/engage/checkin', 'POST', {}); notify(`+${r.reward} karma! 🔥 ${r.streak}-day streak`); s = await api('/api/engage/status'); } catch (er) { notify(er.message); s.checkedInToday = true; }
@@ -149,7 +154,7 @@
         const m = d.match, score = m.status === 'finished' ? `${m.homeScore} – ${m.awayScore}` : m.live ? `${m.liveHome ?? 0} – ${m.liveAway ?? 0}` : 'vs';
         const sig = JSON.stringify([score, d.messages.map(x => x._id)]); if (!first && sig === last) return; last = sig;
         const box = $q('#mcMsgs'), stick = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-        $q('#mcHead').innerHTML = `<div class="mc-live-h"><span>${E(m.home)}</span><b class="${m.live ? 'live' : ''}">${score}</b><span>${E(m.away)}</span></div><small class="muted">${m.live ? '● LIVE' + (m.liveMinute ? ' ' + m.liveMinute + "'" : '') : m.status === 'finished' ? 'Full time' : E(m.league || '')}</small>`;
+        $q('#mcHead').innerHTML = `<div class="mc-live-h"><span>${E(m.home)}</span><b class="${m.live ? 'live' : ''}">${score}</b><span>${E(m.away)}</span></div>${m.lineups && (m.lineups.home || m.lineups.away) ? `<div class="lineups"><div><b>${E(m.home)} XI</b><pre>${E(m.lineups.home)}</pre></div><div><b>${E(m.away)} XI</b><pre>${E(m.lineups.away)}</pre></div></div>` : ''}<small class="muted">${m.live ? '● LIVE' + (m.liveMinute ? ' ' + m.liveMinute + "'" : '') : m.status === 'finished' ? 'Full time' : E(m.league || '')}</small>`;
         $q('#mcMsgs').innerHTML = d.messages.length ? d.messages.map(x => `<div class="rv-item"><div class="rv-head">${userAv(x.user, 'sm')}<b>${E(x.user?.displayName || x.user?.username || 'Member')}</b></div><div class="rv-text">${E(x.text)}</div></div>`).join('') : '<p class="muted" style="text-align:center;margin:20px 0">No messages yet. Start the conversation!</p>';
         if (stick || first) $q('#mcMsgs').scrollTop = 99999;
       } catch (e) { if (first) notify(e.message); }
@@ -193,4 +198,105 @@
   const mo = new MutationObserver(() => { clearTimeout(mo.t); mo.t = setTimeout(() => { ensureCheckin(); ensurePollComposer(); ensureTrending(); apply(); }, 120); });
   function start() { mo.observe(document.body, { childList: true, subtree: true }); apply(); ensureCheckin(); ensureTrending(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/* ===== Onboarding (topics, clubs, people to follow) and photo filters ===== */
+(function () {
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CLUBS = ['Arsenal', 'Chelsea', 'Man United', 'Man City', 'Liverpool', 'Tottenham', 'Barcelona', 'Real Madrid', 'Super Eagles', 'Other'];
+  window.openOnboarding = async function () {
+    const done = async (topics, clubs) => { localStorage.setItem('buzzerOnb', '1'); try { await api('/api/engage/interests', 'POST', { topics, clubs }); } catch (_) {} closeSheets(); };
+    const pickSet = new Set(), clubSet = new Set();
+    const l = sheet(`<h3 class="sh-title">Welcome! Make Buzzer yours</h3><div class="bz-form"><p class="muted" style="margin:0">What are you into? Pick a few.</p><div class="ob-chips" id="obTopics">${['Football', 'Tech & AI', 'Music', 'Comedy', 'Education', 'Business', 'Gaming', 'Fashion', 'Mod Apps', 'News'].map(t => `<button type="button" class="ob-chip" data-v="${E(t)}">${E(t)}</button>`).join('')}</div><p class="muted" style="margin:6px 0 0">Favourite teams?</p><div class="ob-chips" id="obClubs">${CLUBS.map(t => `<button type="button" class="ob-chip" data-v="${E(t)}">${E(t)}</button>`).join('')}</div><button class="go" id="obNext">Next</button><button class="app-report-btn" id="obSkip">Skip for now</button></div>`);
+    const toggle = (box, set) => box.querySelectorAll('.ob-chip').forEach(b => b.onclick = () => { set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); b.classList.toggle('on', set.has(b.dataset.v)); });
+    toggle(l.querySelector('#obTopics'), pickSet); toggle(l.querySelector('#obClubs'), clubSet);
+    l.querySelector('#obSkip').onclick = () => done([], []);
+    l.querySelector('#obNext').onclick = async () => {
+      const topics = [...pickSet], clubs = [...clubSet];
+      try { await api('/api/engage/interests', 'POST', { topics, clubs }); localStorage.setItem('buzzerOnb', '1'); } catch (_) {}
+      let users = []; try { users = (await api('/api/engage/suggestions')).users; } catch (_) {}
+      if (!users.length) return closeSheets();
+      const l2 = sheet(`<h3 class="sh-title">People to follow</h3><div class="bz-form"><p class="muted" style="margin:0">Follow a few accounts to fill your feed.</p>${users.map(u => `<div class="rv-item"><div class="rv-head">${userAv(u, 'sm')}<span><b>${E(u.displayName || u.username)}</b><br><small class="muted">@${E(u.username)}</small></span><button class="ob-follow" data-u="${E(u.username)}" style="margin-left:auto">Follow</button></div></div>`).join('')}<button class="go" id="obDone">Done</button></div>`);
+      l2.querySelectorAll('.ob-follow').forEach(b => b.onclick = async () => { try { await api('/api/profile/' + encodeURIComponent(b.dataset.u) + '/follow', 'POST', {}); b.textContent = 'Following'; b.disabled = true; b.classList.add('on'); } catch (e) { notify(e.message); } });
+      l2.querySelector('#obDone').onclick = () => { closeSheets(); render('home'); };
+    };
+  };
+  // run once for accounts that have not done it (checked on Home, together with the daily check-in)
+  let asked = false;
+  new MutationObserver(() => {
+    if (asked || !localStorage.getItem('buzzerToken') || localStorage.getItem('buzzerOnb') || !document.querySelector('.home-quick')) return;
+    asked = true;
+    api('/api/engage/status').then(s => { if (s.onboarded) localStorage.setItem('buzzerOnb', '1'); else setTimeout(window.openOnboarding, 1200); }).catch(() => {});
+  }).observe(document.body, { childList: true, subtree: true });
+
+  /* ----- photo filters in the post composer ----- */
+  const FILTERS = { none: '', warm: 'sepia(.25) saturate(1.3) hue-rotate(-10deg) brightness(1.05)', cool: 'saturate(1.1) hue-rotate(15deg) brightness(1.03) contrast(1.05)', bw: 'grayscale(1) contrast(1.1)', vivid: 'saturate(1.6) contrast(1.1)', fade: 'contrast(.85) brightness(1.1) saturate(.8)', sepia: 'sepia(.8)' };
+  const canFilter = 'filter' in CanvasRenderingContext2D.prototype;
+  async function process(file, filter, maxSide) {
+    const bmp = await createImageBitmap(file), k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const x = c.getContext('2d'); if (filter && canFilter) x.filter = filter; x.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    return blob ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  }
+  function wireFilters() {
+    const pick = document.getElementById('cPick'); if (!pick || pick.dataset.flt) return; pick.dataset.flt = 1;
+    const add = document.getElementById('cAdd');
+    if (add && canFilter) { const s = document.createElement('select'); s.id = 'imgFilter'; s.className = 'flt-sel'; s.setAttribute('aria-label', 'Photo filter'); s.innerHTML = Object.keys(FILTERS).map(k => `<option value="${k}">${k === 'none' ? '🎨 No filter' : '🎨 ' + k[0].toUpperCase() + k.slice(1)}</option>`).join('').replace('Bw', 'B&amp;W'); add.parentNode.insertBefore(s, add.nextSibling); }
+    pick.addEventListener('change', async e => {
+      if (e.__done) return;
+      const files = [...pick.files], imgs = files.some(f => /^image\/(jpeg|png|webp)$/.test(f.type)); if (!imgs) return;
+      const f = FILTERS[(document.getElementById('imgFilter') || {}).value] || '', side = window.buzzerSaver && window.buzzerSaver.on() ? 1280 : 1920;
+      e.stopImmediatePropagation();
+      try {
+        const out = await Promise.all(files.map(x => /^image\/(jpeg|png|webp)$/.test(x.type) ? process(x, f, side).catch(() => x) : x));
+        const dt = new DataTransfer(); out.forEach(x => dt.items.add(x)); pick.files = dt.files;
+      } catch (_) {}
+      const ev = new Event('change', { bubbles: true }); ev.__done = true; pick.dispatchEvent(ev);
+    }, true);
+  }
+  new MutationObserver(() => { clearTimeout(wireFilters.t); wireFilters.t = setTimeout(wireFilters, 150); }).observe(document.body, { childList: true, subtree: true });
+})();
+
+/* ===== Human check (Cloudflare Turnstile), anonymous page counter, Android in-app mode ===== */
+(function () {
+  const tok = () => localStorage.getItem('buzzerToken');
+  /* --- Android app (Trusted Web Activity): hide Mod Apps so the app can be listed on Google Play --- */
+  const inApp = /[?&]source=twa\b/.test(location.search) || (document.referrer || '').startsWith('android-app://') || localStorage.getItem('buzzerApp') === '1';
+  if (inApp) {
+    localStorage.setItem('buzzerApp', '1'); document.documentElement.classList.add('in-app');
+    if (/^\/apps(\/|$)/.test(location.pathname)) location.replace('/');
+    const r0 = window.render; if (typeof r0 === 'function') window.render = (v, ...a) => /^(apps|appDetail)$/.test(v) ? r0('home') : r0(v, ...a);
+    const strip = () => document.querySelectorAll('button,a,.chip,.nav-item,.more-item').forEach(e => { if (/^\s*(Mod Apps|Modded Apps|Mod Apps & Games)\s*$/i.test(e.textContent)) e.remove(); });
+    new MutationObserver(() => { clearTimeout(strip.t); strip.t = setTimeout(strip, 100); }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  /* --- anonymous page-view counter (no cookies) --- */
+  if (navigator.doNotTrack !== '1') {
+    let last = '', lastT = 0;
+    const hit = () => { const p = location.pathname; if (p === last && Date.now() - lastT < 1500) return; last = p; lastT = Date.now(); try { navigator.sendBeacon('/api/site/hit', new Blob([JSON.stringify({ path: p })], { type: 'application/json' })); } catch (_) {} };
+    ['pushState', 'replaceState'].forEach(k => { const o = history[k]; history[k] = function () { const r = o.apply(this, arguments); setTimeout(hit, 50); return r; }; });
+    addEventListener('popstate', hit); hit();
+  }
+  /* --- Turnstile --- */
+  let key = null, wid = null, loading = false;
+  fetch('/api/site/config').then(r => r.json()).then(d => { key = d.turnstile; }).catch(() => {});
+  function load(cb) {
+    if (window.turnstile) return cb(); if (loading) return setTimeout(() => load(cb), 200); loading = true;
+    const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true; s.onload = cb; document.head.append(s);
+  }
+  function ensureWidget() {
+    if (!key) return; const form = document.getElementById('authForm'); if (!form || form.querySelector('.cf-wrap')) return;
+    if (!form.querySelector('input[name=username]') && form.querySelector('input[name=password]')) return;   // sign-in form: no check
+    const box = document.createElement('div'); box.className = 'cf-wrap'; box.style.cssText = 'margin:10px 0;min-height:65px'; const btn = form.querySelector('button[type=submit],button:not([type])'); btn ? btn.parentNode.insertBefore(box, btn) : form.append(box);
+    load(() => { window.__cfToken = ''; wid = window.turnstile.render(box, { sitekey: key, theme: 'dark', callback: t => { window.__cfToken = t; }, 'expired-callback': () => { window.__cfToken = ''; } }); });
+  }
+  const f0 = window.fetch.bind(window);
+  window.fetch = async (u, o) => {
+    const isGate = typeof u === 'string' && /\/api\/auth\/(register|forgot)/.test(u);
+    if (isGate && o && typeof o.body === 'string' && key) { try { const b = JSON.parse(o.body); b.cfToken = window.__cfToken || ''; o = { ...o, body: JSON.stringify(b) }; } catch (_) {} }
+    const r = await f0(u, o);
+    if (isGate && !r.ok && window.turnstile && wid != null) { try { window.turnstile.reset(wid); window.__cfToken = ''; } catch (_) {} }
+    return r;
+  };
+  new MutationObserver(() => { clearTimeout(ensureWidget.t); ensureWidget.t = setTimeout(ensureWidget, 150); }).observe(document.body, { childList: true, subtree: true });
 })();

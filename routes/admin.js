@@ -213,7 +213,7 @@ router.post('/matches', async (req, res, next) => {
     const { league = '', home, away, kickoff } = req.body || {};
     const crest = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim().slice(0, 400) : '';
     if (!home || !away || isNaN(Date.parse(kickoff))) return res.status(400).json({ error: 'Home, away and a valid kickoff are required.' });
-    res.status(201).json({ match: await Match.create({ league, home, away, kickoff, homeCrest: crest(req.body.homeCrest), awayCrest: crest(req.body.awayCrest), createdBy: req.user._id }) });
+    res.status(201).json({ match: await Match.create({ league, home, away, kickoff, homeCrest: crest(req.body.homeCrest), awayCrest: crest(req.body.awayCrest), lineups: { home: String(req.body.lineupHome || '').slice(0, 600), away: String(req.body.lineupAway || '').slice(0, 600) }, createdBy: req.user._id }) });
   } catch (e) { next(e); }
 });
 router.post('/matches/:id/settle', async (req, res, next) => {
@@ -241,6 +241,9 @@ router.get('/health', (_req, res) => res.json({
   contactEmail: !!(process.env.CONTACT_EMAIL || process.env.SUPPORT_EMAIL),
   imageHost: !!process.env.IMGBB_API_KEY || storageSvc.enabled(),
   footballData: !!process.env.FOOTBALL_DATA_API_KEY,
+  email: !!((process.env.BREVO_API_KEY || process.env.RESEND_API_KEY) && process.env.EMAIL_FROM_ADDRESS),
+  turnstile: require('../services/turnstile').enabled(),
+  android: !!(process.env.ANDROID_PACKAGE && process.env.ANDROID_SHA256),
   passwordSource: process.env.ADMIN_FORCE_ENV === '1' ? 'render' : 'portal-or-render'
 }));
 router.post('/change-password', allow('admin'), rateLimit({ windowMs: 15 * 60000, max: 8, message: 'Too many attempts. Try again later.' }), async (req, res, next) => {
@@ -327,6 +330,35 @@ router.get('/export', allow('admin'), rateLimit({ windowMs: 3600e3, max: 6 }), a
     }
     res.end('}}');
   } catch (e) { if (res.headersSent) return res.end(); next(e); }
+});
+
+router.get('/growth', async (req, res, next) => {
+  try {
+    const { DayStat, PageStat, DayActive } = require('../models/Analytics'), User = require('../models/User'), Post = require('../models/Post');
+    const n = Math.min(Math.max(parseInt(req.query.days) || 30, 7), 90), days = Array.from({ length: n }, (_, i) => new Date(Date.now() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
+    const since = new Date(days[0] + 'T00:00:00Z');
+    const [st, su, ac, pages, users, posts, d7] = await Promise.all([
+      DayStat.find({ day: { $gte: days[0] } }).lean(),
+      User.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, n: { $sum: 1 } } }]),
+      DayActive.aggregate([{ $match: { day: { $gte: days[0] } } }, { $group: { _id: '$day', n: { $sum: 1 } } }]),
+      PageStat.aggregate([{ $match: { day: { $gte: days[Math.max(0, n - 7)] } } }, { $group: { _id: '$path', views: { $sum: '$views' } } }, { $sort: { views: -1 } }, { $limit: 8 }]),
+      User.countDocuments(), Post.countDocuments({ status: 'published' }), DayActive.distinct('user', { day: { $gte: days[Math.max(0, n - 7)] } })
+    ]);
+    const m = (arr, f) => new Map(arr.map(x => [x._id || x.day, f(x)]));
+    const S = m(st, x => x), U = m(su, x => x.n), A = m(ac, x => x.n);
+    res.json({ days, signups: days.map(d => U.get(d) || 0), active: days.map(d => A.get(d) || 0), visitors: days.map(d => S.get(d)?.visitors || 0), views: days.map(d => S.get(d)?.views || 0), topPages: pages.map(p => ({ path: p._id, views: p.views })), totals: { users, posts, active7: d7.length } });
+  } catch (e) { next(e); }
+});
+router.post('/digest-test', allow('admin'), rateLimit({ windowMs: 3600e3, max: 5 }), async (req, res, next) => {
+  try { const to = String(req.body?.to || '').trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return res.status(400).json({ error: 'Enter a valid email address.' }); const ok = await require('../services/digest').sendTest(to); res.json({ ok, message: ok ? 'Sent. Check your inbox (and spam).' : 'Email is not set up yet, so nothing was sent. Set BREVO_API_KEY or RESEND_API_KEY and EMAIL_FROM_ADDRESS.' }); } catch (e) { next(e); }
+});
+router.patch('/matches/:id', async (req, res, next) => {
+  try {
+    const crest = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim().slice(0, 400) : '', set = {}, b = req.body || {};
+    if (b.homeCrest !== undefined) set.homeCrest = crest(b.homeCrest); if (b.awayCrest !== undefined) set.awayCrest = crest(b.awayCrest);
+    if (b.lineupHome !== undefined) set['lineups.home'] = String(b.lineupHome).slice(0, 600); if (b.lineupAway !== undefined) set['lineups.away'] = String(b.lineupAway).slice(0, 600);
+    const m = await Match.findByIdAndUpdate(req.params.id, set, { new: true }); if (!m) return res.status(404).json({ error: 'Match not found.' }); res.json({ match: m });
+  } catch (e) { next(e); }
 });
 
 module.exports = router;

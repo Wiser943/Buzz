@@ -18,6 +18,15 @@ const populateAuthor = { path: 'author', select: 'username displayName avatarUrl
 const populateRepost = { path: 'repostOf', select: 'text media mediaType author createdAt status likes commentsCount repostsCount', populate: populateAuthor };
 const visible = p => !p.isRepost || (p.repostOf && p.repostOf.status === 'published');
 
+// Short vertical videos: newest first, 8 at a time (cursor = createdAt of the last one)
+router.get('/reels', optionalAuth, async (req, res, next) => {
+  try {
+    const q = { status: 'published', visibility: 'public', mediaType: 'video' }; const b = new Date(req.query.before); if (!isNaN(b)) q.createdAt = { $lt: b };
+    const rows = await Post.find(q).sort({ createdAt: -1 }).limit(8).populate('author', 'username displayName avatarUrl isVerified').lean();
+    const me = req.user ? String(req.user._id) : '';
+    res.json({ reels: rows.map(p => ({ _id: p._id, text: p.text, media: p.media, createdAt: p.createdAt, author: p.author, likes: (p.likes || []).length, liked: !!me && (p.likes || []).some(l => String(l) === me), comments: p.commentsCount || 0 })), next: rows.length === 8 ? rows[7].createdAt : null });
+  } catch (e) { next(e); }
+});
 router.get('/', optionalAuth, async (req, res, next) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
@@ -63,6 +72,7 @@ router.post('/', auth, rateLimit({ windowMs: 3600e3, max: 40, by: 'user', messag
     if (mediaType === 'video' && !req.user.canUploadVideo()) return res.status(403).json({ error: 'Video upload requires active Premium or a Verified badge.' });
     if (!Array.isArray(media) || media.length > 4 || media.some(x => typeof x !== 'string' || x.length > 2048)) return res.status(400).json({ error: 'Invalid media list.' });
     const sc = scan(cleanText); if (sc.reject) return res.status(400).json({ error: 'Your post contains disallowed words.' });
+    const sp = cleanText ? await require('../services/spam').checkPost(req.user, cleanText, Post) : {}; if (sp.reject) return res.status(400).json({ error: sp.reject });
     let community = null;
     if (communityId) { if (!mongoose.isValidObjectId(communityId) || !(await Membership.exists({ community: communityId, user: req.user._id }))) return res.status(403).json({ error: 'Join the community before posting in it.' }); community = communityId; }
     let root = null;

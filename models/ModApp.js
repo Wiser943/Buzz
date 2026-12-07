@@ -25,6 +25,8 @@ const modAppSchema = new mongoose.Schema({
   featured: { type: Boolean, default: false, index: true },
   status: { type: String, enum: ['published', 'draft', 'scheduled'], default: 'published', index: true },
   publishAt: { type: Date, default: null },
+  linkStatus: { type: String, enum: ['unknown', 'ok', 'broken'], default: 'unknown' },
+  linkCheckedAt: { type: Date, default: null },
   testedOn: { type: String, trim: true, maxlength: 20, default: '' },
   checksum: { type: String, trim: true, lowercase: true, maxlength: 64, default: '' },
   createdBy: { type: ObjectId, ref: 'User' }

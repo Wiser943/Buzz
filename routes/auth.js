@@ -69,6 +69,7 @@ router.post('/verify', rateLimit({ windowMs: 3600e3, max: 30 }), async (req, res
     const t = token && await Token.findOne({ hash: sha(token), type: 'verify', expiresAt: { $gt: new Date() } });
     if (!t) return res.status(400).json({ error: 'This verification link is invalid or has expired.' });
     await User.updateOne({ _id: t.user }, { emailVerified: true }); await Token.deleteMany({ user: t.user, type: 'verify' });
+    User.findById(t.user).select('email username displayName').then(u => u && require('../services/digest').welcome(u)).catch(() => {});
     res.json({ ok: true, message: 'Email verified. Thank you!' });
   } catch (e) { res.status(500).json({ error: 'Could not verify the email.' }); }
 });

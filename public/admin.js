@@ -137,6 +137,7 @@
           <button class="adm-nav" data-tab="lessons">${ico('book-open')} STEM Lessons</button>
           <button class="adm-nav" data-tab="overview">${ico('layout-dashboard')} Overview</button>
           <button class="adm-nav" data-tab="inbox">${ico('inbox')} Inbox <span class="adm-badge" id="inboxCount" hidden></span></button>
+          <button class="adm-nav" data-tab="growth">${ico('trending-up')} Growth</button>
           <button class="adm-nav" data-tab="settings">${ico('settings')} Setup &amp; Security</button>
           <div class="adm-nav-group">Community &amp; Safety</div>
           <button class="adm-nav" data-tab="reports">${ico('flag')} Reports</button>
@@ -207,6 +208,7 @@
     ads: 'Ad Approvals',
     opps: 'Opportunities Review',
     inbox: 'Inbox: reports, requests & messages',
+    growth: 'Growth & Analytics',
     settings: 'Setup & Security',
     matches: 'Sports Matches',
     appeals: 'User Appeals',
@@ -262,6 +264,7 @@
             <div class="adm-card-head">
               <h3>${ico('smartphone')} Uploaded Modded Apps &amp; Games</h3>
               <button class="btn-primary btn-sm" id="cardAddApp">${ico('plus')} Upload New Mod App</button>
+              <button class="btn-outline btn-sm" id="chkLinks" style="margin-left:8px">${ico('link')} Check download links</button>
             </div>
             ${cachedApps.length ? `
               <div id="bulkBar" class="row-actions" hidden style="margin:0 0 10px;align-items:center"><b id="bkCount" style="font-size:13px"></b>
@@ -300,7 +303,7 @@
                           <div style="font-size:11px;color:var(--muted)">${esc(a.fileSize)}</div>
                         </td>
                         <td data-label="Downloads"><b>${(a.downloadsCount || 0).toLocaleString()}</b></td>
-                        <td data-label="Status"><span class="pill ${a.status === 'published' ? 'green' : ''}">${esc(a.status)}</span></td>
+                        <td data-label="Status"><span class="pill ${a.status === 'published' ? 'green' : ''}">${esc(a.status)}</span>${a.status === 'published' ? `<br><span class="pill ${a.linkStatus === 'broken' ? 'red' : a.linkStatus === 'ok' ? 'green' : ''}" title="${a.linkCheckedAt ? 'Checked ' + new Date(a.linkCheckedAt).toLocaleString() : 'Not checked yet'}" style="margin-top:4px">link: ${esc(a.linkStatus || 'unchecked')}</span>` : ''}</td>
                         <td>
                           <div class="row-actions">
                             <button class="btn-outline btn-sm" data-edit-app="${a._id}">${ico('edit-3')} Edit</button>
@@ -316,6 +319,7 @@
           </div>
         `;
         document.getElementById('cardAddApp').onclick = () => openAppModal();
+        document.getElementById('chkLinks').onclick = async () => { try { await api('/api/apps/admin/check-links', 'POST', {}); notify('Checking links. Reload this tab in a minute.'); } catch (e) { notify(e.message); } };
         {
           const bar = document.getElementById('bulkBar'), sels = () => [...document.querySelectorAll('.bkSel')], picked = () => sels().filter(x => x.checked).map(x => x.value);
           const sync = () => { if (!bar) return; const n = picked().length; bar.hidden = !n; document.getElementById('bkCount').textContent = n + ' selected'; };
@@ -561,6 +565,20 @@
       } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; }
     },
 
+    async growth() {
+      const body = document.getElementById('admBody');
+      try {
+        const g = await api('/api/admin/growth?days=30');
+        const chart = (title, arr, color) => { const max = Math.max(1, ...arr), tot = arr.reduce((a, b) => a + b, 0); return `<div class="adm-card"><h3>${title} <span style="color:var(--muted);font-weight:500;font-size:13px">· ${tot.toLocaleString()} in 30 days</span></h3><div style="display:flex;align-items:flex-end;gap:3px;height:80px;margin:12px 0 4px">${arr.map((v, i) => `<div title="${g.days[i]}: ${v}" style="flex:1;background:${color};border-radius:3px 3px 0 0;min-height:2px;height:${Math.max(2, Math.round(v / max * 100))}%;opacity:${v ? 1 : .25}"></div>`).join('')}</div><div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px"><span>${g.days[0].slice(5)}</span><span>${g.days[g.days.length - 1].slice(5)}</span></div></div>`; };
+        body.innerHTML = `<div class="adm-grid-3" style="margin-bottom:12px">
+            <div class="adm-stat"><small>Total members</small><b>${g.totals.users.toLocaleString()}</b></div>
+            <div class="adm-stat"><small>Active this week</small><b>${g.totals.active7.toLocaleString()}</b></div>
+            <div class="adm-stat"><small>Published posts</small><b>${g.totals.posts.toLocaleString()}</b></div></div>
+          ${chart('New sign-ups', g.signups, 'var(--green)')}${chart('Active members per day', g.active, '#4da3ff')}${chart('Visitors per day', g.visitors, '#f7b943')}${chart('Page views per day', g.views, '#b06bff')}
+          <div class="adm-card"><h3>Top pages this week</h3>${g.topPages.length ? g.topPages.map(p => `<div class="adm-list-item"><b style="overflow-wrap:anywhere">${esc(p.path)}</b><span>${p.views.toLocaleString()}</span></div>`).join('') : '<p style="color:var(--muted)">No visits recorded yet. Counting starts after this update is live.</p>'}</div>`;
+      } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; }
+    },
+
     async inbox() {
       const body = document.getElementById('admBody');
       let type = '', status = 'open';
@@ -611,8 +629,14 @@
             ${row(h.push, 'Push alerts', 'Run  npx web-push generate-vapid-keys  and set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (mailto:you@example.com).')}
             ${row(h.imageHost, 'Image hosting', 'Set IMGBB_API_KEY, or use the S3 storage above.')}
             ${row(h.footballData, 'Fixtures feed', 'Set FOOTBALL_DATA_API_KEY to load matches and team logos automatically.')}
+            ${row(h.email, 'Email sending (welcome, password reset, weekly digest)', 'Set EMAIL_FROM_ADDRESS and either BREVO_API_KEY or RESEND_API_KEY.')}
+            ${row(h.turnstile, 'Human check on sign-up (Cloudflare Turnstile)', 'Create a free Turnstile widget at dash.cloudflare.com, then set TURNSTILE_SITE_KEY and TURNSTILE_SECRET.')}
+            ${row(h.android, 'Android app ownership file', 'After building the app, set ANDROID_PACKAGE and ANDROID_SHA256 (see the android folder).')}
           </div>
           <div class="adm-card" id="tfaCard"><h3>${ico('shield-check')} 2-step login</h3><div id="tfaBody" style="margin-top:8px">Loading…</div></div>
+          <div class="adm-card"><h3>${ico('mail')} Test email</h3>
+            <p style="color:var(--muted);font-size:13px;margin:6px 0 12px">Sends a sample of the weekly digest to an address you choose. The real digest goes out every Sunday morning (UTC) to members with a confirmed email.</p>
+            <div class="adm-field"><input id="dgTo" type="email" placeholder="you@example.com"></div><button class="btn-primary btn-sm" id="dgGo">Send test</button></div>
           <div class="adm-card"><h3>${ico('download')} Backup</h3>
             <p style="color:var(--muted);font-size:13px;margin:6px 0 12px">Download your users, posts, mod apps, matches and more as one JSON file (password hashes are never included). Do this regularly and keep the file somewhere safe.</p>
             <button class="btn-primary btn-sm" id="bkGo">${ico('download')} Download backup</button>
@@ -626,6 +650,7 @@
             </div>
             <button class="btn-primary btn-sm" id="pwGo">Change password</button>
           </div>`;
+        document.getElementById('dgGo').onclick = async () => { try { const r = await api('/api/admin/digest-test', 'POST', { to: document.getElementById('dgTo').value }); notify(r.message); } catch (e) { notify(e.message); } };
         document.getElementById('bkGo').onclick = async () => {
           const b = document.getElementById('bkGo'); b.disabled = true;
           try {
@@ -677,12 +702,15 @@
               <div class="adm-field"><label>Away Team</label><input id="mA" placeholder="Away"></div>
               <div class="adm-field"><label>Home logo URL (optional, https)</label><input id="mHC" placeholder="https://..."></div>
               <div class="adm-field"><label>Away logo URL (optional, https)</label><input id="mAC" placeholder="https://..."></div>
+              <div class="adm-field"><label>Home line-up (optional, one player per line)</label><textarea id="mLH" rows="3"></textarea></div>
+              <div class="adm-field"><label>Away line-up (optional)</label><textarea id="mLA" rows="3"></textarea></div>
             </div>
             <button class="btn-primary btn-sm" id="mAddBtn">Add Match</button>
           </div>
           ${(matches || []).map(m => `
             <div class="adm-list-item">
               <div><b>${esc(m.home)} vs ${esc(m.away)}</b> <small style="color:var(--muted)">(${esc(m.league)} · ${esc(m.status)})</small></div>
+              <button class="btn-outline btn-sm" data-lineup="${m._id}" data-lh="${esc(m.lineups?.home || '')}" data-la="${esc(m.lineups?.away || '')}">Line-ups</button>
               ${m.status === 'upcoming' ? `<button class="btn-danger btn-sm" data-delm="${m._id}">Delete</button>` : ''}
             </div>
           `).join('')}
@@ -690,10 +718,15 @@
         document.getElementById('mAddBtn').onclick = async () => {
           try {
             const k = document.getElementById('mK').value;
-            await api('/api/admin/matches', 'POST', { league: document.getElementById('mLg').value, home: document.getElementById('mH').value, away: document.getElementById('mA').value, homeCrest: document.getElementById('mHC').value, awayCrest: document.getElementById('mAC').value, kickoff: k ? new Date(k).toISOString() : '' });
+            await api('/api/admin/matches', 'POST', { league: document.getElementById('mLg').value, home: document.getElementById('mH').value, away: document.getElementById('mA').value, homeCrest: document.getElementById('mHC').value, awayCrest: document.getElementById('mAC').value, lineupHome: document.getElementById('mLH').value, lineupAway: document.getElementById('mLA').value, kickoff: k ? new Date(k).toISOString() : '' });
             notify('Match added'); loaders.matches();
           } catch (e) { notify(e.message); }
         };
+        body.querySelectorAll('[data-lineup]').forEach(b => b.onclick = async () => {
+          const h = prompt('Home line-up (separate players with commas or new lines):', b.dataset.lh); if (h === null) return;
+          const a = prompt('Away line-up:', b.dataset.la); if (a === null) return;
+          try { await api('/api/admin/matches/' + b.dataset.lineup, 'PATCH', { lineupHome: h, lineupAway: a }); notify('Line-ups saved'); loaders.matches(); } catch (e) { notify(e.message); }
+        });
         body.querySelectorAll('[data-delm]').forEach(b => {
           b.onclick = async () => {
             try { await api('/api/admin/matches/' + b.dataset.delm, 'DELETE'); notify('Deleted'); loaders.matches(); }

@@ -42,7 +42,11 @@ const userSchema = new mongoose.Schema({
   checkInStreak: { type: Number, default: 0 },
   referralCode: { type: String, index: { unique: true, sparse: true } },
   referredBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-  referralCount: { type: Number, default: 0 }
+  referralCount: { type: Number, default: 0 },
+  interests: { type: [String], default: [] },
+  favClubs: { type: [String], default: [] },
+  onboarded: { type: Boolean, default: false },
+  emailDigest: { type: Boolean, default: true }
 }, { timestamps: true });
 userSchema.methods.canUploadVideo = function () {
   return this.isVerified || (this.subscription?.plan === 'premium' && this.subscription?.status === 'active');

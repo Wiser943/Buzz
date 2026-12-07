@@ -7,6 +7,7 @@ const S = new mongoose.Schema({
   status: { type: String, enum: ['upcoming', 'finished'], default: 'upcoming' },
   homeScore: { type: Number, default: null },
   awayScore: { type: Number, default: null },
+  lineups: { home: { type: String, maxlength: 600, default: '' }, away: { type: String, maxlength: 600, default: '' } },
   live: { type: Boolean, default: false },
   liveHome: { type: Number, default: null },
   liveAway: { type: Number, default: null },

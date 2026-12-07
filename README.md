@@ -127,3 +127,16 @@ Live updates (SSE), search, real stories, reposts, comment voting + karma, commu
 - **Mods:** "Tested on" date and SHA-256 checksum (auto-filled when an APK is uploaded), scheduled publishing, bulk publish/hide/feature/delete.
 - **Admin:** optional 2-step login (authenticator app), one-click JSON backup, labelled mobile tables.
 - **Phones:** data saver mode, skeleton loading, language choice (Pidgin, Hausa, Yorùbá, Igbo; reviewed translations welcome).
+
+## Round 4
+- **Download-link health check:** daily (and "Check download links" in the admin Mod Apps tab). Broken links appear in the Inbox and show a warning on the app page.
+- **Anti-spam:** new accounts (under 24h, not verified, under 50 karma) cannot post links, 5 posts per hour, no duplicate posts, no all-caps shouting.
+- **Welcome quiz:** topics, favourite teams and people to follow, shown once after sign-up.
+- **Photo filters** (Warm, Cool, B&W, Vivid, Fade, Sepia) and automatic photo resizing in the post composer.
+- **Games:** link card to AllConnect. **Layout:** 16px side margin on every phone screen.
+
+## Round 5
+- **Desktop:** the 3-column layout now uses up to 97% of the screen (max 1900px) with a 920px feed.
+- **Human check** (Turnstile), **welcome + weekly digest emails** (with unsubscribe), **anonymous analytics** and the admin **Growth** tab.
+- **Sports:** league filter chips, Nigeria filter, News tab (RSS headlines), match line-ups (admin) shown in the match chat.
+- **Reels:** swipe video feed from the More menu or the Home chips. **Android:** see `android/README.md`.

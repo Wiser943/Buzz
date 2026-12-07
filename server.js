@@ -33,6 +33,7 @@ app.use('/', require('./routes/share'));
 app.use('/api/account', require('./routes/account'));
 app.use('/api/ai', require('./routes/ai'));
 app.use('/api/games', require('./routes/games'));
+app.post(['/api/auth/register', '/api/auth/forgot'], require('./services/turnstile').human);
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60000, max: 40, message: 'Too many attempts. Try again in a few minutes.' }), require('./routes/auth'));
 app.use('/api/stream', require('./routes/stream'));
 app.use('/api/search', rateLimit({ max: 60 }), require('./routes/search'));
@@ -57,6 +58,7 @@ app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/learn', require('./routes/learn'));
 app.use('/api/labs', require('./routes/labs'));
 app.use('/api/push', require('./routes/push'));
+app.use('/api/news', require('./routes/news'));
 app.use('/api/engage', require('./routes/engage'));
 app.use('/api/leagues', require('./routes/leagues'));
 app.use('/api/apps', require('./routes/appsx'));
@@ -98,6 +100,12 @@ if (process.env.MONGODB_URI) {
         }
       } catch (e) { console.error('[apps] scheduler:', e.message); }
     }, 60e3).unref();
+    // download-link health check: 2 minutes after start, then daily
+    const lc = require('./services/linkcheck');
+    setTimeout(() => lc.checkAll().catch(() => {}), 120e3).unref();
+    setInterval(() => lc.checkAll().catch(() => {}), 24 * 3600e3).unref();
+    // weekly digest: Sundays 08:00 UTC (once per week, guarded in the database)
+    setInterval(() => { const n = new Date(); if (n.getUTCDay() === 0 && n.getUTCHours() === 8) require('./services/digest').sendWeekly().catch(e => console.error('[digest]', e.message)); }, 30 * 60e3).unref();
     await ps.expireBadges(); setInterval(() => ps.expireBadges().catch(e => console.error(e.message)), 3600e3).unref();
   }).catch(err => { console.error('MongoDB connection failed:', err.message); process.exitCode = 1; });
 } else {

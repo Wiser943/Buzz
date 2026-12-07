@@ -188,6 +188,13 @@ router.post('/admin/upload-package', auth, isStaffReq, (req, res) => {
   });
 });
 
+// POST /api/apps/admin/check-links - runs the download-link check in the background
+router.post('/admin/check-links', auth, isStaffReq, (req, res) => {
+  if (!dbReady()) return res.status(503).json({ error: 'Database is not connected.' });
+  require('../services/linkcheck').checkAll().catch(e => console.error('[linkcheck]', e.message));
+  res.json({ started: true });
+});
+
 // POST /api/apps/admin/bulk - publish / draft / feature / unfeature / delete many at once
 router.post('/admin/bulk', auth, isStaffReq, async (req, res, next) => {
   try {

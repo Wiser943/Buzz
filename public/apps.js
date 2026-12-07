@@ -433,6 +433,8 @@
 
             ${adUnit(adCfg && adCfg.adsense && adCfg.adsense.appsSlot, 'in-detail')}
 
+            ${app.linkStatus === 'broken' ? `<div class="app-warn">⚠️ Our last automatic check could not open this download link. It may be down. Please use “Report a problem” if it fails.</div>` : ''}
+
             ${(app.testedOn || app.checksum) ? `
               <section class="app-detail-card trust-card">
                 <h3>${ico('shield-check')} Trust &amp; safety</h3>
@@ -523,5 +525,5 @@
 // Home quick links (Mod Apps, Learn, Labs, Games, Sports)
 document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('.home-quick [data-r]');
-  if (c && typeof render === 'function') render(c.dataset.r);
+  if (c) c.dataset.r === 'reels' ? window.openReels && window.openReels() : typeof render === 'function' && render(c.dataset.r);
 });

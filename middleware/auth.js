@@ -9,6 +9,7 @@ module.exports = async function auth(req, res, next) {
     if (!req.user) return res.status(401).json({ error: 'Account not found.' });
     if (req.user.passwordChangedAt && payload.iat < Math.floor(req.user.passwordChangedAt.getTime() / 1000)) return res.status(401).json({ error: 'Your password was changed. Please log in again.' });
     if ((req.user.status || 'active') !== 'active') return res.status(403).json({ error: 'Your account is suspended. Visit /appeal to request a review.' });
+    require('../services/analytics').active(req.user._id);
     next();
   } catch (_err) { return res.status(401).json({ error: 'Invalid or expired token.' }); }
 };

@@ -11,7 +11,7 @@ router.get('/matches/:id/chat', async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Match not found.' });
     const m = await Match.findById(req.params.id).lean(); if (!m) return res.status(404).json({ error: 'Match not found.' });
     const list = await MatchChat.find({ match: m._id }).sort({ createdAt: -1 }).limit(60).populate('user', 'username displayName avatarUrl').lean();
-    res.json({ match: { _id: m._id, home: m.home, away: m.away, league: m.league, kickoff: m.kickoff, status: m.status, live: !!m.live, liveHome: m.liveHome, liveAway: m.liveAway, liveMinute: m.liveMinute, homeScore: m.homeScore, awayScore: m.awayScore, homeCrest: m.homeCrest, awayCrest: m.awayCrest }, messages: list.reverse().map(x => ({ _id: x._id, text: x.text, createdAt: x.createdAt, user: x.user ? { username: x.user.username, displayName: x.user.displayName, avatarUrl: x.user.avatarUrl } : null })) });
+    res.json({ match: { _id: m._id, home: m.home, away: m.away, league: m.league, kickoff: m.kickoff, status: m.status, live: !!m.live, liveHome: m.liveHome, liveAway: m.liveAway, liveMinute: m.liveMinute, homeScore: m.homeScore, awayScore: m.awayScore, homeCrest: m.homeCrest, awayCrest: m.awayCrest, lineups: m.lineups }, messages: list.reverse().map(x => ({ _id: x._id, text: x.text, createdAt: x.createdAt, user: x.user ? { username: x.user.username, displayName: x.user.displayName, avatarUrl: x.user.avatarUrl } : null })) });
   } catch (e) { next(e); }
 });
 router.post('/matches/:id/chat', auth, rateLimit({ windowMs: 600e3, max: 25, by: 'user', message: 'Slow down a little.' }), async (req, res, next) => {

@@ -15,6 +15,7 @@ const PAGES = {
 <li><b>Account details:</b> username, display name, email address and a securely hashed password.</li>
 <li><b>Content you add:</b> posts, comments, photos, videos, music, messages, community activity and sports predictions.</li>
 <li><b>Usage and device data:</b> IP address, browser type, pages viewed and approximate location derived from the IP address.</li>
+<li><b>Anonymous visit counts:</b> we count page views and roughly how many different visitors we get each day using a daily-changing anonymous code (no cookies, no stored IP address).</li>
 <li><b>Cookies and local storage:</b> used to keep you signed in, remember preferences and measure how the service is used.</li>
 <li><b>Payments:</b> if you buy a plan, our payment provider processes your payment. We do not store card numbers.</li>
 <li><b>Messages to us:</b> reports, app requests and contact messages you send through the site.</li>
@@ -94,9 +95,10 @@ const PAGES = {
   <p id="cfMsg" class="muted" role="status"></p>
 </form>
 <script>
+var cfTok='',cfId=null;fetch('/api/site/config').then(function(r){return r.json()}).then(function(c){if(!c.turnstile)return;var d=document.createElement('div');d.id='cfBox';document.getElementById('cf').insertBefore(d,document.getElementById('cf').querySelector('button'));var s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.onload=function(){cfId=turnstile.render('#cfBox',{sitekey:c.turnstile,theme:'dark',callback:function(t){cfTok=t}})};document.head.appendChild(s)}).catch(function(){});
 document.getElementById('cf').addEventListener('submit',async function(e){e.preventDefault();var f=e.target,m=document.getElementById('cfMsg'),b=f.querySelector('button');b.disabled=true;m.textContent='Sending…';
-try{var r=await fetch('/api/site/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name.value,email:f.email.value,message:f.message.value,website:f.website.value})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Could not send.');f.reset();m.textContent='Thanks! Your message was sent.';}
-catch(x){m.textContent=x.message}b.disabled=false});
+try{var r=await fetch('/api/site/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name.value,email:f.email.value,message:f.message.value,website:f.website.value,cfToken:cfTok})});var d=await r.json();if(!r.ok)throw new Error(d.error||'Could not send.');f.reset();m.textContent='Thanks! Your message was sent.';}
+catch(x){m.textContent=x.message;if(window.turnstile&&cfId!=null){turnstile.reset(cfId);cfTok=''}}b.disabled=false});
 </script>` }
 };
 

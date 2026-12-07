@@ -14,6 +14,7 @@ S.games = {
     try {
       const s = await api('/api/games/status');
       $('#gBody').innerHTML = `<div class="g-hero"><div><small>YOUR GAME POINTS</small><h2>${s.total.toLocaleString()}</h2></div>${ico('gamepad-2', 'big')}</div>${capBar(s)}<div class="g-card" id="gPen"><span class="g-ico">${ico('goal')}</span><div><b>Penalty Shootout</b><small>5 kicks. Beat the keeper. 1 point per goal.</small></div>${ico('chevron-right', 'chev')}</div><div class="g-card" id="gQuiz"><span class="g-ico">${ico('brain')}</span><div><b>Football Quiz</b><small>5 questions across sports. 1 point per correct answer.</small></div>${ico('chevron-right', 'chev')}</div><div class="g-card" id="gBoard"><span class="g-ico">${ico('trophy')}</span><div><b>Leaderboard</b><small>Top game players</small></div>${ico('chevron-right', 'chev')}</div>`;
+      $('#gBody').insertAdjacentHTML('beforeend', `<a class="g-card" href="https://connectng.online" target="_blank" rel="noopener"><span class="g-ico">${ico('globe')}</span><div><b>Play AllConnect</b><small>Our Naija life game. Opens in a new tab.</small></div>${ico('external-link')}</a>`);
       $('#gPen').onclick = () => render('penalty'); $('#gQuiz').onclick = () => render('quiz'); $('#gBoard').onclick = () => render('gameBoard'); refreshIcons();
     } catch (e) { errBox($('#gBody'), e); }
   }

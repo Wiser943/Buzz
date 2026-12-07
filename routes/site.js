@@ -25,7 +25,7 @@ router.get('/sitemap.xml', async (req, res) => {
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${x(u.loc)}</loc>${u.last ? `<lastmod>${new Date(u.last).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>`);
 });
 
-router.post('/api/site/contact', rateLimit({ windowMs: 3600e3, max: 5, message: 'Too many messages. Please try again later.' }), async (req, res, next) => {
+router.post('/api/site/contact', require('../services/turnstile').human, rateLimit({ windowMs: 3600e3, max: 5, message: 'Too many messages. Please try again later.' }), async (req, res, next) => {
   try {
     const b = req.body || {};
     if (b.website) return res.json({ ok: true });                           // honeypot: bots fill this in
@@ -37,4 +37,21 @@ router.post('/api/site/contact', rateLimit({ windowMs: 3600e3, max: 5, message: 
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
+router.get('/api/site/config', (_req, res) => res.json({ turnstile: require('../services/turnstile').enabled() ? process.env.TURNSTILE_SITE_KEY : null }));
+// anonymous page-view counter (no cookies; see the Privacy page)
+router.post('/api/site/hit', rateLimit({ windowMs: 60e3, max: 60 }), (req, res) => { require('../services/analytics').hit(req.body && req.body.path, req.ip, req.get('user-agent') || '').catch(() => {}); res.status(204).end(); });
+// weekly digest unsubscribe link
+router.get('/unsubscribe', async (req, res) => {
+  const { u, t } = req.query, dg = require('../services/digest');
+  let ok = false;
+  try { if (mongoose.isValidObjectId(u) && t === dg.tok(String(u))) { await require('../models/User').updateOne({ _id: u }, { emailDigest: false }); ok = true; } } catch (_) {}
+  res.status(ok ? 200 : 400).type('html').send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#000;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:20px"><div><h2>${ok ? 'You are unsubscribed' : 'This link is not valid'}</h2><p style="color:#9da5a2">${ok ? 'You will no longer get the weekly digest.' : 'Please use the link from your email.'}</p><a style="color:#12d979" href="/">Back to the app</a></div>`);
+});
+// Android app (Trusted Web Activity) ownership file
+router.get('/.well-known/assetlinks.json', (_req, res) => {
+  const pkg = process.env.ANDROID_PACKAGE, sha = (process.env.ANDROID_SHA256 || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (!pkg || !sha.length) return res.status(404).json({ error: 'Set ANDROID_PACKAGE and ANDROID_SHA256.' });
+  res.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: sha } }]);
+});
+
 module.exports = router;

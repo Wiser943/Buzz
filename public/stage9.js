@@ -76,9 +76,10 @@ async function ownPostSheet(id) {
 
 /* ---------- Sports ---------- */
 screens.sports = {
-  html() { return `<div class="x-head"><h1>Sports</h1></div><div class="seg wide"><button class="on" data-t="fx">Fixtures</button><button data-t="lb">Leaderboard</button></div><div id="spBody"><div class="feed-loading">Loading…</div></div>`; },
+  html() { return `<div class="x-head"><h1>Sports</h1></div><div class="seg wide"><button class="on" data-t="fx">Fixtures</button><button data-t="lb">Leaderboard</button><button data-t="nw">News</button></div><div id="spBody"><div class="feed-loading">Loading…</div></div>`; },
   wire() {
-    const body = $('#spBody'); let tab = 'fx';
+    const body = $('#spBody'); let tab = 'fx', flt = 'all';
+    const isNG = m => /nigeria|super eagles|npfl|afcon|africa cup/i.test([m.home, m.away, m.league].join(' '));
     // team crest (image from the fixtures provider) with an initials badge when it is missing or fails to load
     const team = (name, url) => {
       const ini = esc(String(name || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase());
@@ -93,13 +94,23 @@ screens.sports = {
     };
     async function fixtures() {
       try {
-        const d = await api('/api/sports/matches'); const up = d.matches.filter(m => m.status === 'upcoming').reverse(), done = d.matches.filter(m => m.status === 'finished');
-        body.innerHTML = `<p class="muted pad2">Predict the score before kickoff. Exact score = ${d.points.exact} pts, correct result = ${d.points.outcome} pts. Points also add to your Karma.</p>${up.length ? up.map(m => card(m)).join('') : '<div class="feed-empty">No upcoming matches yet.</div>'}${done.length ? `<h3 class="sec-title">Results</h3>${done.map(m => card(m)).join('')}` : ''}`;
+        const d0 = await api('/api/sports/matches'), leagues = [...new Set(d0.matches.map(m => m.league).filter(Boolean))], hasNG = d0.matches.some(isNG);
+        const d = { ...d0, matches: d0.matches.filter(m => flt === 'all' || (flt === 'ng' ? isNG(m) : m.league === flt)) };
+        const chips = `<div class="sp-chips"><button class="sp-chip ${flt === 'all' ? 'on' : ''}" data-flt="all">All</button>${hasNG ? `<button class="sp-chip ${flt === 'ng' ? 'on' : ''}" data-flt="ng">🇳🇬 Nigeria</button>` : ''}${leagues.map(l => `<button class="sp-chip ${flt === l ? 'on' : ''}" data-flt="${esc(l)}">${esc(l)}</button>`).join('')}</div>`;
+        const up = d.matches.filter(m => m.status === 'upcoming').reverse(), done = d.matches.filter(m => m.status === 'finished');
+        body.innerHTML = `${chips}<p class="muted pad2">Predict the score before kickoff. Exact score = ${d.points.exact} pts, correct result = ${d.points.outcome} pts. Points also add to your Karma.</p>${up.length ? up.map(m => card(m)).join('') : '<div class="feed-empty">No upcoming matches yet.</div>'}${done.length ? `<h3 class="sec-title">Results</h3>${done.map(m => card(m)).join('')}` : ''}`;
+        body.querySelectorAll('[data-flt]').forEach(c => c.onclick = () => { flt = c.dataset.flt; fixtures(); });
         body.querySelectorAll('.predict').forEach(b => b.onclick = async () => {
           if (!needLogin()) return; const c = b.closest('.mc'), h = c.querySelector('[data-s=home]').value, a = c.querySelector('[data-s=away]').value;
           if (h === '' || a === '') return notify('Enter both scores');
           try { await api(`/api/sports/matches/${b.dataset.id}/predict`, 'POST', { home: +h, away: +a }); b.textContent = 'Update pick'; notify('Prediction saved'); } catch (e) { notify(e.message); }
         });
+      } catch (e) { errBox(body, e); }
+    }
+    async function news() {
+      try {
+        const d = await api('/api/news');
+        body.innerHTML = d.items.length ? `<p class="muted pad2">Headlines from public sports feeds. Tap to read the full story on the publisher's site.</p>${d.items.map(n => `<a class="news-item" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer"><b>${esc(n.title)}</b><small>${esc(n.source)}${n.date ? ' · ' + ago(n.date) : ''}</small>${n.snippet ? `<p>${esc(n.snippet)}</p>` : ''}</a>`).join('')}` : '<div class="feed-empty">No headlines right now. Check back soon.</div>';
       } catch (e) { errBox(body, e); }
     }
     async function board() {
@@ -109,7 +120,7 @@ screens.sports = {
         body.querySelectorAll('[data-user]').forEach(e => e.onclick = () => render('user', e.dataset.user)); refreshIcons();
       } catch (e) { errBox(body, e); }
     }
-    document.querySelectorAll('.seg.wide button').forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll('.seg.wide button').forEach(x => x.classList.toggle('on', x === b)); body.innerHTML = '<div class="feed-loading">Loading…</div>'; tab === 'fx' ? fixtures() : board(); });
+    document.querySelectorAll('.seg.wide button').forEach(b => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll('.seg.wide button').forEach(x => x.classList.toggle('on', x === b)); body.innerHTML = '<div class="feed-loading">Loading…</div>'; tab === 'fx' ? fixtures() : tab === 'nw' ? news() : board(); });
     fixtures();
   }
 };

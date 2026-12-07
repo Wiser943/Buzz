@@ -1213,3 +1213,108 @@ input:-webkit-autofill,input:-webkit-autofill:focus,textarea:-webkit-autofill,se
 .app-none h3{margin:0 0 6px;font-size:17px;overflow-wrap:anywhere}.app-none p{margin:0 0 14px;font-size:14px}
 .app-none-play{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:12px;padding:12px;border:1px solid #2c3230;border-radius:12px;color:var(--text);font-weight:700;font-size:14px}
 .app-none-play small{color:var(--muted);font-weight:500}
+.ob-chips{display:flex;flex-wrap:wrap;gap:8px}.ob-chip{padding:9px 14px;border-radius:20px;border:1px solid #2c3230;background:#0f1211;color:var(--text);font-size:14px}.ob-chip.on{border-color:var(--green);background:#12d9791a;color:var(--green);font-weight:700}
+.ob-follow{padding:7px 14px;border-radius:18px;background:#fff;color:#000;font-weight:800;font-size:13px}.ob-follow.on{background:#2c3230;color:#9da5a2}
+.flt-sel{background:#0f1211;color:var(--text);border:1px solid #2c3230;border-radius:12px;padding:8px 10px;font:inherit;font-size:13px;margin-left:8px}
+.app-warn{margin:10px 12px;padding:10px 12px;border:1px solid #6b4e12;background:#2a2008;border-radius:12px;color:#f3c85a;font-size:13.5px}
+
+/* ===== Side gutter 16px (roomier, consistent) ===== */
+:root{--gutter:16px}
+@media(max-width:900px){
+  .main-content{padding:0 0 calc(84px + env(safe-area-inset-bottom,0px))}
+  .main-content>*{margin-left:16px;margin-right:16px}
+  .main-content>.stories-row,.main-content>.post-composer,.main-content>.sub-head{margin-left:0;margin-right:0}
+  /* wrappers whose children already carry the gutter */
+  #spBody,#feedTabsHost,#dynamicFeed,#appsGrid,#appsFeaturedHost,#exLoading{margin-left:0;margin-right:0}
+  #appsGrid,#appsFeaturedHost{margin-left:0;margin-right:0}
+  .stories-row{padding:10px 16px;gap:10px}
+  .post-composer,.mini-composer{padding:10px 16px}
+  .sub-head{padding:10px 16px}
+  .vbanner,.p-hero,.p-stats,.p-cards,.pro-card,.p-bio,.u-bio,.profile-pills,.profile-topline,.x-head,.search-pill,.ex-sec,.pt-user,.claim,.pt-balance,.pt-actions,.pt-note,.pt-phase,.pt-next,.karma-row,.follow-wide,.cap,.cm,
+  .chip-row,.seg.wide,.pad2,.mc,.lb-me,.lb-row,.stat-grid,.ad-card,.sec-title,#spBody>p,.opp{margin-left:16px;margin-right:16px}
+  .nt,.cv,.tr-hero,.opp-detail{padding-left:16px;padding-right:16px}
+  .notif-label{margin-left:16px}
+  .chat-log{padding:8px 16px 90px}
+  .ex-sec .hscroll{padding-left:16px}
+  .feed-tabs{margin:6px 16px 6px}
+  .feed-empty,.feed-loading{margin-left:16px;margin-right:16px}
+  .home-quick{margin-top:10px;margin-bottom:2px}
+  /* full-screen pages start below the status bar and never touch the screen edge */
+  body[data-view] .main-content>:first-child{margin-top:max(10px,env(safe-area-inset-top,0px))}
+  .stem-hero-header{margin-bottom:16px}.stem-main-title{font-size:24px;line-height:1.2}
+  .stem-lead{font-size:14px}
+}
+@media(max-width:900px){
+  /* buttons that were 100% wide plus side margins ran off the screen */
+  .follow-wide{width:calc(100% - 32px);margin-left:16px;margin-right:16px;box-sizing:border-box}
+  /* profile: calmer, less crowded */
+  .vbanner{padding:8px 16px;margin:6px 16px 8px;border-radius:14px}
+  .vbanner h3,.vbanner b{font-size:14px}.vbanner p,.vbanner small{font-size:16px;line-height:1.35}
+  .vbanner .btn,.vbanner button:not(.x){padding:9px 16px;font-size:14px}
+  .p-hero{margin-top:16px;margin-bottom:16px}
+  .p-hero .av,.p-hero img{width:72px;height:72px;object-fit:cover}
+  .p-stats{margin-top:10px;margin-bottom:16px}
+  .p-cards,.pro-card,.profile-pills{margin-top:10px;margin-bottom:10px}
+  .pro-card{padding:16px}
+  .p-bio,.u-bio{margin-top:8px;margin-bottom:16px}
+  .profile-pills{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.profile-pills::-webkit-scrollbar{display:none}
+  .profile-pills>*{flex:none}
+  /* search + community */
+  .stem-search-hero,.search-hero{margin-left:16px;margin-right:16px;padding:18px 14px}
+  .stem-filter-chips,.search-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+  .search-tabs>*,.stem-filter-chips>*{flex:none;white-space:nowrap}
+  .cm-cover:empty,.cm-cover:not(:has(img)){aspect-ratio:auto;min-height:84px;height:84px}
+  .cm-cover{max-height:200px}
+  /* labs / lessons / buttons */
+  .stem-btn-glow,.lab-launch,.launch-lab{white-space:nowrap}
+  /* Mod Apps toolbar: three chips fit one row */
+  .apps-tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px}.apps-tools::-webkit-scrollbar{display:none}
+  .apps-tools>*{flex:none;white-space:nowrap}
+  .apps-tools select{padding:8px 10px}
+  .main-content>.feed-empty{margin-left:16px;margin-right:16px}
+  #appsGrid>.feed-empty{margin:0}
+}
+@media(max-width:900px){
+  .checkin,.trend,.app-warn{margin-left:16px;margin-right:16px}
+  .poll{padding:0 16px}
+  .apps-tools{padding:0}
+  .main-content>.apps-page,.main-content>.stem-page{padding-left:0;padding-right:0}
+  .sub-head{padding:10px 16px}
+  .feed-loading{margin:12px 16px}
+}
+@media(max-width:900px){
+  .block-heading{margin-left:16px;margin-right:16px}
+  .post-composer,.mini-composer{padding-left:16px;padding-right:16px}
+}
+@media(max-width:900px){
+  .block-heading{margin-left:16px!important;margin-right:16px!important}
+  .post-composer,.mini-composer{padding-left:16px!important;padding-right:16px!important}
+}
+
+/* ===== Wide desktop: the 3-column app now uses almost the whole screen width ===== */
+@media(min-width:1101px){
+  :root{--cw:min(97vw,1900px);--cl:max(0px,calc((100vw - min(97vw,1900px)) / 2));--sbw:270px;--rbw:400px}
+  .top-search{flex:0 1 640px;max-width:640px}
+  .main-content>*{max-width:min(920px,100%)}
+  .rb-card{padding-left:6px;padding-right:6px}
+  .home-quick{display:none}               /* the left menu already has these on desktop */
+  .feed-post .post-media-grid{max-width:100%}
+  .feed-post .media-wrap{max-width:100%}
+  .sidebar .nav-item{font-size:16px;height:40px}
+}
+@media(min-width:1101px) and (max-width:1400px){:root{--sbw:240px;--rbw:340px}}
+@media(min-width:901px){.checkin,.trend,.app-warn{margin-left:auto;margin-right:auto;width:calc(100% - 32px);max-width:888px}}
+/* sports filters, news, lineups, reels */
+.sp-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none}.sp-chips::-webkit-scrollbar{display:none}
+.sp-chip{flex:none;padding:7px 13px;border-radius:18px;border:1px solid #2c3230;background:#0f1211;color:var(--text);font-size:13px;white-space:nowrap}.sp-chip.on{border-color:var(--green);color:var(--green);font-weight:700}
+.news-item{display:block;margin:0 16px 10px;padding:12px 14px;border:1px solid #2c3230;border-radius:14px;background:#0b0e0d;color:var(--text)}.news-item b{display:block;font-size:15px;line-height:1.35}.news-item small{color:var(--muted)}.news-item p{margin:6px 0 0;font-size:13px;color:#b9c1be}
+.lineups{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px;border-top:1px solid #1e2322;font-size:13px}.lineups pre{margin:4px 0 0;white-space:pre-wrap;font:inherit;color:#c9d1ce}
+#reelsLayer{position:fixed;inset:0;z-index:3000;background:#000}.reels-scroll{height:100dvh;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}.reels-scroll::-webkit-scrollbar{display:none}
+.reel{position:relative;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;background:#000}
+.reel video{width:100%;height:100%;object-fit:contain;max-width:520px}
+.reel-info{position:absolute;left:14px;right:84px;bottom:calc(26px + env(safe-area-inset-bottom,0px));color:#fff;text-shadow:0 1px 6px #000;max-width:480px}.reel-info b{font-size:15px}.reel-info p{margin:6px 0 0;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.reel-act{position:absolute;right:12px;bottom:calc(30px + env(safe-area-inset-bottom,0px));display:grid;gap:16px;justify-items:center}.reel-act button{width:46px;height:46px;border-radius:50%;background:#0009;color:#fff;font-size:20px}.reel-act small{display:block;color:#fff;font-size:12px;text-align:center;margin-top:-10px}.reel-act .on{color:#ff3b5c}
+.reel-top{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px;display:flex;justify-content:space-between;z-index:2}.reel-top button{width:40px;height:40px;border-radius:50%;background:#0009;color:#fff;font-size:20px}
+@media(min-width:901px){.reel-info{left:calc(50% - 250px)}.reel-act{right:calc(50% - 300px)}}
+.in-app [data-view=apps],.in-app [data-r=apps],.in-app [data-go=apps],.in-app .more-alert[data-t=apps]{display:none!important}
+@media(min-width:901px){.checkin,.trend,.app-warn{width:100%;max-width:min(920px,100%)}}
