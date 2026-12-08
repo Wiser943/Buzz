@@ -29,7 +29,7 @@
 
   /* ---------- More menu ---------- */
   const E = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const go = [['apps', 'smartphone', 'Mod Apps'], ['learn', 'book-open', 'Learn'], ['labs', 'flask-conical', 'Labs'], ['games', 'gamepad-2', 'Games'], ['sports', 'trophy', 'Sports'], ['music', 'music', 'Music'], ['communities', 'users', 'Communities'], ['opportunities', 'briefcase', 'Opportunities'], ['settings', 'settings', 'Settings']];
+  const go = [['apps', 'smartphone', 'Mod Apps'], ['movies', 'film', 'Movies'], ['learn', 'book-open', 'Learn'], ['labs', 'flask-conical', 'Labs'], ['games', 'gamepad-2', 'Games'], ['sports', 'trophy', 'Sports'], ['music', 'music', 'Music'], ['communities', 'users', 'Communities'], ['opportunities', 'briefcase', 'Opportunities'], ['settings', 'settings', 'Settings']];
   const links = [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/about', 'About'], ['/dmca', 'DMCA'], ['/contact', 'Contact']];
   const LANGS = [['en', 'English'], ['pcm', 'Naijá Pidgin'], ['ha', 'Hausa'], ['yo', 'Yorùbá'], ['ig', 'Igbo']];
   function openMore() {

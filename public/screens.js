@@ -264,13 +264,14 @@ screens.post = {
 };
 
 /* ---------- router ---------- */
-const ROUTES = { home: '/', explore: '/explore', notifications: '/notifications', profile: '/profile', points: '/profile/points', profileEdit: '/profile/edit', settings: '/settings', create: '/create', sports: '/sports', messages: '/messages', learn: '/learn', labs: '/labs', apps: '/apps', search: '/search' };
+const ROUTES = { home: '/', explore: '/explore', notifications: '/notifications', profile: '/profile', points: '/profile/points', profileEdit: '/profile/edit', settings: '/settings', create: '/create', sports: '/sports', messages: '/messages', learn: '/learn', labs: '/labs', apps: '/apps', movies: '/movies', search: '/search' };
 const PROTECTED = ['profile', 'points', 'profileEdit', 'create', 'messages', 'chat'];
 // Dynamic routes: [pattern, view, buildPath(arg), parseArg(match)]. Other scripts can push more entries.
 const DYN = [
   [/^\/u\/([^/]+)$/, 'user', a => '/u/' + encodeURIComponent(a)],
   [/^\/post\/([a-f0-9]{24})$/i, 'post', a => '/post/' + a],
-  [/^\/messages\/([^/]+)$/, 'chat', a => '/messages/' + encodeURIComponent(a)]
+  [/^\/messages\/([^/]+)$/, 'chat', a => '/messages/' + encodeURIComponent(a)],
+  [/^\/movies\/([^/]+)$/, 'movieWatch', a => '/movies/' + encodeURIComponent(a)]
 ];
 const pathFor = (view, arg) => { const d = DYN.find(x => x[1] === view); return d ? d[2](arg) : (ROUTES[view] || '/'); };
 const _render = render; let popping = false;
@@ -296,6 +297,7 @@ const bustFor = (u, m) => {
   if (p.startsWith('/api/sports')) return bustCache('sports', 'explore');
   if (p.startsWith('/api/opportunities')) return bustCache('opportunities', 'opportunity', 'explore');
   if (p.startsWith('/api/music')) return bustCache('music', 'track', 'playlist', 'explore');
+  if (p.startsWith('/api/movies')) return bustCache('movies', 'movieWatch');
   if (p.startsWith('/api/communities')) return bustCache('communities', 'community', 'explore');
   if (p.startsWith('/api/account/pro')) return bustCache('dashboard', 'profile');
   if (p.startsWith('/api/ads') || p.startsWith('/api/payments')) bustCache('ads', 'profile', 'points');

@@ -39,6 +39,7 @@ app.use('/api/stream', require('./routes/stream'));
 app.use('/api/search', rateLimit({ max: 60 }), require('./routes/search'));
 app.use('/api/stories', require('./routes/stories'));
 app.use('/api/music', require('./routes/music'));
+app.use('/api/movies', require('./routes/movies'));
 app.use('/api/communities', require('./routes/communities'));
 app.use('/api/opportunities', require('./routes/opportunities'));
 app.use('/api/payments', payments.router);

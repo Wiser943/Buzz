@@ -134,6 +134,7 @@
           </div>
           <div class="adm-nav-group">Content &amp; Store</div>
           <button class="adm-nav active" data-tab="apps">${ico('smartphone')} Modded Apps</button>
+          <button class="adm-nav" data-tab="movies">${ico('film')} Movies</button>
           <button class="adm-nav" data-tab="lessons">${ico('book-open')} STEM Lessons</button>
           <button class="adm-nav" data-tab="overview">${ico('layout-dashboard')} Overview</button>
           <button class="adm-nav" data-tab="inbox">${ico('inbox')} Inbox <span class="adm-badge" id="inboxCount" hidden></span></button>
@@ -200,6 +201,7 @@
 
   const TITLES = {
     apps: 'Modded Apps Manager',
+    movies: 'Movies & Streaming',
     lessons: 'STEM Curriculum & Blog',
     overview: 'Platform Overview',
     reports: 'Moderation Reports',
@@ -345,6 +347,57 @@
               await api('/api/apps/' + b.dataset.delApp, 'DELETE');
               notify('App deleted');
               loaders.apps();
+            } catch (e) { notify(e.message); }
+          };
+        });
+        refreshIcons();
+      } catch (e) {
+        body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`;
+      }
+    },
+
+    async movies() {
+      const body = document.getElementById('admBody');
+      try {
+        const d = await api('/api/movies?limit=80');
+        const list = d.movies || [];
+        body.innerHTML = `
+          <div class="adm-card">
+            <div class="adm-card-head">
+              <h3>${ico('film')} Movies &amp; Series (${list.length}) ${d.usingDemo ? '<span class="pill gold">Demo Catalog</span>' : ''}</h3>
+              <button class="btn-primary btn-sm" id="addMovieBtn">${ico('plus')} Add Movie</button>
+            </div>
+            <div class="table-wrap">
+              <table class="adm-table">
+                <thead><tr><th>Title</th><th>Type</th><th>Year</th><th>Views</th><th>Actions</th></tr></thead>
+                <tbody>
+                  ${list.map(m => `
+                    <tr>
+                      <td><b>${esc(m.title)}</b>${m.featured ? ' <span class="pill green">Featured</span>' : ''}</td>
+                      <td>${esc(m.subjectType || 'movie')}</td>
+                      <td>${esc(m.year || '')}</td>
+                      <td>${Number(m.views || 0).toLocaleString()}</td>
+                      <td>
+                        <div class="row-actions">
+                          <a class="btn-outline btn-sm" href="/movies/${encodeURIComponent(m.slug || m._id)}" target="_blank">${ico('eye')} Watch</a>
+                          ${m.isDemo ? '' : `<button class="btn-danger btn-sm" data-del-movie="${esc(m._id)}">${ico('trash-2')}</button>`}
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        document.getElementById('addMovieBtn').onclick = () => openMovieModal();
+        body.querySelectorAll('[data-del-movie]').forEach(b => {
+          b.onclick = async () => {
+            if (!confirm('Remove this movie?')) return;
+            try {
+              await api('/api/movies/' + encodeURIComponent(b.dataset.delMovie), 'DELETE');
+              notify('Movie removed');
+              loaders.movies();
             } catch (e) { notify(e.message); }
           };
         });
@@ -1090,6 +1143,71 @@
         notify('Lesson published!');
         close();
         loaders.lessons();
+      } catch (ex) { notify(ex.message); }
+    };
+  }
+
+  function openMovieModal() {
+    document.getElementById('admMovieModal')?.remove();
+    const back = document.createElement('div');
+    back.className = 'adm-modal-back';
+    back.id = 'admMovieModal';
+    back.innerHTML = `
+      <div class="adm-modal">
+        <button class="adm-modal-close" id="closeMovieModal">×</button>
+        <h2 style="margin:0 0 14px">Publish Movie / Video</h2>
+        <form id="admMovieForm">
+          <div class="adm-field"><label>Title *</label><input name="title" required placeholder="Movie title"></div>
+          <div class="adm-grid-2">
+            <div class="adm-field"><label>Type</label><select name="subjectType"><option value="movie">Movie</option><option value="series">TV Series</option></select></div>
+            <div class="adm-field"><label>Year</label><input name="year" type="number" value="${new Date().getFullYear()}"></div>
+          </div>
+          <div class="adm-grid-2">
+            <div class="adm-field"><label>Genres</label><input name="genres" value="Action, Sci-Fi"></div>
+            <div class="adm-field"><label>Badge</label><input name="badge" placeholder="Limited Free / HD"></div>
+          </div>
+          <div class="adm-field"><label>Poster Cover URL (https://...)</label><input name="coverUrl" placeholder="https://cdn.example.com/poster.jpg"></div>
+          <div class="adm-field"><label>Direct Stream URL * (MP4 or .m3u8 on CDN/R2/S3)</label><input name="videoUrl" required placeholder="https://cdn.example.com/movie-720p.mp4"></div>
+          <div class="adm-grid-2">
+            <div class="adm-field"><label>Quality</label><select name="quality"><option>720P</option><option>1080P</option><option>480P</option><option>360P</option></select></div>
+            <div class="adm-field"><label>Format</label><select name="format"><option>MP4</option><option>HLS</option></select></div>
+          </div>
+          <div class="adm-field"><label>Subtitle URL (.srt or .vtt, optional)</label><input name="subUrl" placeholder="https://cdn.example.com/subs/en.srt"></div>
+          <div class="adm-field"><label>Description</label><textarea name="description" rows="4"></textarea></div>
+          <div class="adm-field"><label><input type="checkbox" name="featured" checked> Feature in Hero Banner</label></div>
+          <div class="adm-field"><label><input type="checkbox" name="rightsConfirmed" required checked> Confirm distribution rights</label></div>
+          <div style="display:flex;justify-content:flex-end;gap:10px">
+            <button type="button" class="btn-outline" id="cancelMovieModal">Cancel</button>
+            <button type="submit" class="btn-primary">Publish Movie</button>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.append(back);
+    const close = () => back.remove();
+    back.querySelector('#closeMovieModal').onclick = close;
+    back.querySelector('#cancelMovieModal').onclick = close;
+    back.querySelector('#admMovieForm').onsubmit = async e => {
+      e.preventDefault();
+      try {
+        const f = e.target;
+        const subUrl = f.subUrl.value.trim();
+        await api('/api/movies', 'POST', {
+          title: f.title.value.trim(),
+          subjectType: f.subjectType.value,
+          year: Number(f.year.value) || new Date().getFullYear(),
+          genres: f.genres.value,
+          badge: f.badge.value.trim(),
+          coverUrl: f.coverUrl.value.trim(),
+          description: f.description.value.trim(),
+          featured: f.featured.checked,
+          rightsConfirmed: f.rightsConfirmed.checked,
+          streams: [{ quality: f.quality.value, format: f.format.value, url: f.videoUrl.value.trim(), downloadUrl: f.videoUrl.value.trim() }],
+          subtitles: subUrl ? [{ lan: 'en', lanName: 'English', url: subUrl, format: /\.vtt/i.test(subUrl) ? 'vtt' : 'srt' }] : []
+        });
+        notify('Movie published!');
+        close();
+        loaders.movies();
       } catch (ex) { notify(ex.message); }
     };
   }
