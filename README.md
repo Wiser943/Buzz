@@ -140,3 +140,8 @@ Live updates (SSE), search, real stories, reposts, comment voting + karma, commu
 - **Human check** (Turnstile), **welcome + weekly digest emails** (with unsubscribe), **anonymous analytics** and the admin **Growth** tab.
 - **Sports:** league filter chips, Nigeria filter, News tab (RSS headlines), match line-ups (admin) shown in the match chat.
 - **Reels:** swipe video feed from the More menu or the Home chips. **Android:** see `android/README.md`.
+
+## Glass UI + button system (merged into this version)
+- iOS-style frosted glass on sheets, pop-ups, auth card, top bar, bottom bar, cookie notice and toasts (turns into solid panels in data-saver mode or when the device asks for reduced transparency).
+- One button system: glossy green primary, glass secondary, 44px tap targets, press animation, spinner while a request runs.
+- The Movies screen uses the same glass buttons.

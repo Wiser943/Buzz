@@ -1429,3 +1429,68 @@ input:-webkit-autofill,input:-webkit-autofill:focus,textarea:-webkit-autofill,se
   .mb-grid{grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:10px}
   .mb-row-arrow{display:none}
 }
+
+/* ===================== iOS-style glass + one button system ===================== */
+:root{
+  --muted:#b4bcb9;
+  --glass-solid:rgba(30,34,33,.56);
+  --glass-edge:rgba(255,255,255,.16);
+  --glass-shadow:0 12px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.22);
+  --glass-blur:saturate(180%) blur(24px);
+  --btn-h:44px;--r-btn:14px;
+}
+small,.muted{font-size:max(12.5px,.92em)}
+/* pop-ups: frosted panels over a softly blurred backdrop */
+.bz-back,.sheet-backdrop,.auth-layer,.lightbox{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.bz-back{background:rgba(0,0,0,.36)}
+.bz-sheet,.modal-card,.auth-card,.profile-menu-sheet,.dl-gate,.pop{
+  background:var(--glass-solid)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-edge)!important;box-shadow:var(--glass-shadow)!important}
+.bz-sheet{border-top-left-radius:26px;border-top-right-radius:26px}
+.sheet-handle{background:rgba(255,255,255,.38)}
+.dl-gate-back{background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+/* bars */
+.topbar{background:rgba(0,0,0,.55)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border-bottom:1px solid rgba(255,255,255,.08)!important}
+.bottom-nav{background:rgba(10,12,12,.55)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border-top:1px solid rgba(255,255,255,.1)!important}
+#cookieBar{background:rgba(26,30,29,.6)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-edge)!important;border-radius:18px!important;box-shadow:var(--glass-shadow)!important}
+.toast{background:rgba(44,48,47,.7)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-edge)!important;border-radius:16px!important;box-shadow:var(--glass-shadow)!important}
+.reel-top button,.reel-act button{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:rgba(20,20,20,.38)!important;border:1px solid rgba(255,255,255,.2)}
+/* secondary buttons = glass (cheap: gradient + edge light, no blur) */
+:is(.outline-btn,.follow-wide,.chip,.tool-btn,.icon-btn,.round,.create-btn,.sp-chip,.ob-chip,.more-item,.more-alert,.more-lang,.composer-tool,.mc-chat,.stem-btn-ghost):not(.on):not(.active):not(.bare){
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));
+  border:1px solid rgba(255,255,255,.17);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 3px rgba(0,0,0,.45);color:var(--text)}
+/* primary buttons = glossy green */
+:is(.modal-primary,.auth-submit,.stem-btn-glow,.stem-btn-primary,.bz-form .go,.checkin button){
+  background:linear-gradient(180deg,#3df29f,#12d979 55%,#0fbf6a);color:#04210f;border:0;font-weight:800;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 18px rgba(18,217,121,.3)}
+/* sizes: comfortable tap targets */
+:is(.modal-primary,.auth-submit,.stem-btn-glow,.stem-btn-primary,.bz-form .go,.outline-btn,.follow-wide,.tool-btn){min-height:var(--btn-h);border-radius:var(--r-btn)}
+:is(.chip,.sp-chip,.ob-chip,.more-lang){min-height:38px}
+:is(.icon-btn,.round){min-width:40px;min-height:40px;position:relative}
+:is(.icon-btn,.round)::after{content:'';position:absolute;inset:-4px}
+/* motion */
+button,.chip,a.chip{transition:transform .12s ease,filter .15s ease,background .2s ease,box-shadow .2s ease}
+button:active:not(:disabled),a.chip:active{transform:scale(.96)}
+@media(hover:hover){button:hover:not(:disabled):not(.bare){filter:brightness(1.12)}}
+@keyframes bzpop{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
+button.on svg,button.liked svg,.r-like.on{animation:bzpop .35s ease}
+/* busy state (set automatically while a button's request is running) */
+.is-busy{position:relative;color:transparent!important;pointer-events:none}
+.is-busy svg,.is-busy i{opacity:0}
+.is-busy::after{content:'';position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:bzspin .7s linear infinite}
+:is(.modal-primary,.auth-submit,.stem-btn-glow,.stem-btn-primary,.bz-form .go,.checkin button).is-busy::after{border-color:rgba(0,0,0,.25);border-top-color:#04210f}
+@keyframes bzspin{to{transform:rotate(360deg)}}
+/* fallbacks: no blur support, data saver, or "reduce transparency" -> solid dark panels */
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .bz-sheet,.modal-card,.auth-card,.profile-menu-sheet,.dl-gate,.pop,#cookieBar,.toast{background:rgba(24,28,27,.97)!important}.topbar,.bottom-nav{background:#000!important}}
+.saver :is(.bz-sheet,.modal-card,.auth-card,.profile-menu-sheet,.dl-gate,.pop,#cookieBar,.toast,.topbar,.bottom-nav,.bz-back,.dl-gate-back){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.saver :is(.bz-sheet,.modal-card,.auth-card,.profile-menu-sheet,.dl-gate,.pop,#cookieBar,.toast){background:rgba(24,28,27,.97)!important}
+.saver .topbar,.saver .bottom-nav{background:#000!important}
+@media(prefers-reduced-transparency:reduce){
+  :is(.bz-sheet,.modal-card,.auth-card,.profile-menu-sheet,.dl-gate,.pop,#cookieBar,.toast){background:rgba(24,28,27,.98)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}button.on svg,button.liked svg{animation:none}}
+
+/* Movies screen: same glass buttons and sizes */
+:is(.mb-gpill,.mb-act-btn,.mb-select):not(.on):not(.active):not(.sel):not(.primary){background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.17);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 3px rgba(0,0,0,.45);color:var(--text)}
+.mb-act-btn{min-height:40px;border-radius:12px}.mb-gpill{min-height:34px;display:inline-flex;align-items:center}.mb-select{min-height:36px}
+.mb-hero-nav{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}

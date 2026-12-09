@@ -300,3 +300,16 @@
   };
   new MutationObserver(() => { clearTimeout(ensureWidget.t); ensureWidget.t = setTimeout(ensureWidget, 150); }).observe(document.body, { childList: true, subtree: true });
 })();
+
+/* ===== Buttons show a spinner while their request runs (stops double taps) ===== */
+(function () {
+  let lastBtn = null, lastT = 0;
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b) { lastBtn = b; lastT = Date.now(); } }, true);
+  const a0 = window.api; if (typeof a0 !== 'function') return;
+  window.api = async function (path, method, ...rest) {
+    const m = String(method || 'GET').toUpperCase(); let b = null;
+    if (m !== 'GET' && lastBtn && Date.now() - lastT < 900 && !lastBtn.disabled && document.body.contains(lastBtn)) { b = lastBtn; b.classList.add('is-busy'); b.disabled = true; }
+    try { return await a0.call(this, path, method, ...rest); }
+    finally { if (b) { b.classList.remove('is-busy'); b.disabled = false; } }
+  };
+})();

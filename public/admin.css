@@ -376,3 +376,14 @@ html, body { overflow-x: hidden; }
   .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 }
 @media (max-width: 420px) { .adm-login-card { padding: 20px 16px; } }
+
+/* ---- glass + buttons (matches the main app) ---- */
+:root{--glass-edge:rgba(255,255,255,.16)}
+.adm-modal-back{background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.adm-modal,.adm-login-card{background:rgba(24,28,27,.6)!important;-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border:1px solid var(--glass-edge)!important;box-shadow:0 12px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.22)!important}
+.adm-toast{background:rgba(44,48,47,.7)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid var(--glass-edge)}
+.adm-top,.adm-header{background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.btn-primary{background:linear-gradient(180deg,#3df29f,#12d979 55%,#0fbf6a)!important;color:#04210f!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 18px rgba(18,217,121,.28)}
+.btn-outline{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05))!important;border:1px solid rgba(255,255,255,.17)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.btn-primary,.btn-outline,.btn-danger{min-height:40px;border-radius:12px;transition:transform .12s ease,filter .15s ease}
+.btn-primary:active,.btn-outline:active,.btn-danger:active{transform:scale(.96)}
