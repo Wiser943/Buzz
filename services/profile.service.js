@@ -3,7 +3,7 @@ const Follow = require('../models/Follow');
 const notify = require('./notify');
 const { view: streakView } = require('./streak');
 
-const publicFields = 'username displayName avatarUrl coverUrl bio isVerified role karma subscription.plan subscription.status avatarSettings createdAt streak';
+const publicFields = 'username displayName avatarUrl coverUrl bio isVerified role badgePlan karma subscription.plan subscription.status avatarSettings createdAt streak';
 async function getProfile(username, self = false) {
   const user = await User.findOne({ username: String(username).toLowerCase() }).select(publicFields + ' settings.privacy.showStreak' + (self ? ' emailVerified proDashboard' : ''));
   if (!user) return null;

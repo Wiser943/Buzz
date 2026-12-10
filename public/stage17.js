@@ -65,7 +65,7 @@ window.profileExtras = u => {
   if (u.proDashboard && $('#activatePro')) $('#activatePro').textContent = 'Open';
   if (u.emailVerified === false && !sessionStorage.getItem('mvX') && !$('#mailBanner')) {
     const b = document.createElement('div'); b.className = 'mail-banner'; b.id = 'mailBanner'; b.innerHTML = `${ico('mail-warning')}<span>Verify your email to secure your account</span><button id="mvSend">Send link</button><button class="x" id="mvX" aria-label="Dismiss">${ico('x')}</button>`;
-    $('.p-hero')?.before(b); refreshIcons();
+    ($('.pf-hero') || $('.p-hero'))?.after(b); refreshIcons();
     $('#mvX').onclick = () => { sessionStorage.setItem('mvX', '1'); b.remove(); };
     $('#mvSend').onclick = async () => { try { const d = await api('/api/auth/verify/send', 'POST'); notify(d.message); } catch (e) { notify(e.message); } };
   }
