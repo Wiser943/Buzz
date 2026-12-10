@@ -32,10 +32,10 @@ const pfWireDock = (root, u) => root.querySelectorAll('[data-soc]').forEach(b =>
 
 /* ---------- hero (the first thing on every profile) ---------- */
 const pfRole = u => u.badgePlan === 'athlete' ? ['Athlete', 'trophy'] : u.badgePlan === 'creator' ? ['Creator', 'sparkles'] : u.role === 'admin' ? ['Admin', 'shield-check'] : u.role === 'moderator' ? ['Moderator', 'shield'] : ['Member', 'user-round'];
-function pfHero(u, own) {
+function pfHero(u, own, withBack) {
   const nm = u.displayName || u.username || 'Buzzer member', [role, icon] = pfRole(u);
   const photo = u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt="">` : `<div class="pf-ph">${esc(nm[0].toUpperCase())}</div>`;
-  return `<section class="pf-hero" id="pfHero"><div class="pf-photo">${photo}</div><button type="button" class="pf-wheel" id="pfSub" aria-label="Subscribe">${ico('sparkles')}</button>${own ? `<button type="button" class="pf-cam" id="addAv" aria-label="Change photo">${ico('camera')}</button>` : ''}<div class="pf-info"><span class="pf-chip">${ico(icon)}${role}</span><h2>${esc(nm)}${vb(u)}</h2><p>@${esc(u.username || '')}</p></div></section>`;
+  return `<section class="pf-hero${withBack ? ' pf-full' : ''}" id="pfHero"><div class="pf-photo">${photo}</div><button type="button" class="pf-wheel" id="pfSub" aria-label="Subscribe">${ico('sparkles')}</button>${withBack ? `<button type="button" class="pf-back" id="pfBack" aria-label="Back">${ico('arrow-left')}</button>` : ''}${own ? `<button type="button" class="pf-cam" id="addAv" aria-label="Change photo">${ico('camera')}</button>` : ''}<div class="pf-info"><span class="pf-chip">${ico(icon)}${role}</span><h2>${esc(nm)}${vb(u)}</h2><p>@${esc(u.username || '')}</p></div></section>`;
 }
 /* getCtx() is called when the button is tapped, so the detail view always shows fresh numbers */
 function pfBindHero(getCtx) { const b = $('#pfSub'); if (b) b.onclick = () => pfOpenDetail(getCtx()); }
@@ -56,10 +56,10 @@ function pfOpenDetail(c) {
   const l = document.createElement('div'); l.className = 'pf-detail'; l.id = 'pfDetail'; l.setAttribute('role', 'dialog'); l.setAttribute('aria-modal', 'true'); l.setAttribute('aria-label', nm + ' – subscriber page');
   l.innerHTML = `
   <div class="pf-d-head">
-    <div class="pf-d-top"><button type="button" class="pf-round" id="pdBack" aria-label="Back">${ico('chevron-left')}</button><button type="button" class="pf-round pf-lit" id="pdClose" aria-label="Close">${ico('x')}</button></div>
+    <div class="pf-d-top"><button type="button" class="pf-round" id="pdMenu" aria-label="Menu">${ico('menu')}</button><button type="button" class="pf-round pf-lit" id="pdClose" aria-label="Close">${ico('x')}</button></div>
     <div class="pf-d-row">
       <div class="pf-stat"><b id="pdFo">${fmt(st.followers)}</b><small>followers</small></div>
-      <div class="pf-ring">${userAv(u)}</div>
+      <button type="button" class="pf-ring" id="pdRing" aria-label="View profile">${userAv(u)}</button>
       <div class="pf-stat"><b>${fmt(st.following)}</b><small>following</small></div>
     </div>
     <h3 class="pf-d-name">${esc(nm)}${vb(u)}</h3>
@@ -78,7 +78,9 @@ function pfOpenDetail(c) {
   document.body.append(l); document.body.classList.add('pf-open', 'no-scroll'); refreshIcons();
   document.addEventListener('keydown', pfKey);
   const q = id => l.querySelector(id);
-  q('#pdBack').onclick = q('#pdClose').onclick = pfCloseDetail; q('#pdBack').focus();
+  q('#pdClose').onclick = q('#pdRing').onclick = pfCloseDetail;
+  q('#pdMenu').onclick = () => c.menu && c.menu();
+  q('.pf-d-head').addEventListener('click', e => { if (!e.target.closest('button,a')) pfCloseDetail(); });   // tapping the card itself opens the full profile
   const mock = () => notify('Purchases are in preview, nothing was charged');
   q('#pdBuy').onclick = q('#pdVid').onclick = mock;
   q('#pdUnlock').onclick = () => pfPlanSheet(u, own);
@@ -111,5 +113,7 @@ function pfPlanSheet(u, own) {
   root.querySelector('#pfPriv').onclick = () => { closeSheets(); pfCloseDetail(); render('privacy'); };
 }
 
-/* leaving the profile by any route closes the detail view */
+/* any navigation closes the detail view */
+{ const _r = render; render = function (...a) { pfCloseDetail(); return _r.apply(this, a); }; }
+/* kept for safety: tapping a nav button closes it too */
 document.addEventListener('click', e => { if (e.target.closest?.('.nav-item,.tab-item') && document.getElementById('pfDetail')) pfCloseDetail(); });

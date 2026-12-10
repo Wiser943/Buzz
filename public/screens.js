@@ -53,23 +53,27 @@ function openPurchase(start = 0) {
 }
 
 /* ---------- feed card ---------- */
-const cardBody = (p, pills) => {
+const cardBody = (p, pills, v2) => {
   const a = p.author || {}, mine = myName(), liked = (p.likes || []).includes(localStorage.getItem('buzzerId'));
   const many = p.media?.length > 1 && p.mediaType !== 'video';
   const media = p.media?.length ? `<div class="media-wrap"><div class="post-media-grid${many ? ' carousel' : ''}" data-open="${p._id}">${p.media.map(s => p.mediaType === 'video' ? `<video src="${esc(s)}" controls preload="metadata"></video>` : `<img src="${esc(s)}" alt="" loading="lazy">`).join('')}</div>${many ? `<span class="mc-count">1/${p.media.length}</span>` : ''}</div>` : '';
   const row = pills ? `<div class="pill-row"><button class="pill like-post ${liked ? 'liked' : ''}" data-id="${p._id}">${ico('zap')}<span>${p.likes?.length || 0}</span></button><button class="pill cmt-btn" data-id="${p._id}">${ico('message-circle')}${p.commentsCount ? `<span>${p.commentsCount}</span>` : ''}</button><span class="grow"></span>${a.username === mine ? '' : `<button class="pill repost" data-id="${p._id}">${ico('repeat-2')}<span>${p.repostsCount || ''}</span></button>`}<button class="pill share-post" data-id="${p._id}">${ico('send')}</button></div>` : '';
   const txt = String(p.text || ''), tagList = [...new Set((txt.match(/(^|\s)#\w+/g) || []).map(t => t.trim()))].slice(0, 8), onlyTags = !!txt && !txt.replace(/(^|\s)#\w+/g, '').trim();
-  const desc = txt ? `<p class="post-text${onlyTags ? ' only-tags' : ''}" data-open="${p._id}">${rich(txt)}</p>` : '';
+  const desc = txt ? `<p class="post-text${onlyTags ? ' only-tags' : ''}" data-open="${p._id}">${v2 && p.media?.length ? `<b class="cap-u">${esc(a.username || 'member')}</b> ` : ''}${rich(txt)}</p>` : '';
   const tags = tagList.length ? `<div class="post-tags">${tagList.map(t => `<span class="hl hl-tag" data-tag="${esc(t)}">${esc(t)}</span>`).join('')}</div>` : '';
   const thread = p.threadCount ? `<button class="thread-pill" data-open="${p._id}">${ico('messages-square')}Thread · ${p.threadCount + 1} posts</button>` : '';
   const head = `<div class="post-head"><div class="ph-av" data-user="${esc(a.username || '')}">${userAv(a)}</div><div class="ph-name"><b data-user="${esc(a.username || '')}">${esc(a.username || 'member')}${vb(a)}${a.username && a.username !== mine ? ` <button class="follow-link" data-follow="${esc(a.username)}">· Follow</button>` : ''}</b><small>${p.pinned ? '📌 Pinned · ' : ''}${ago(p.createdAt)}${p.editedAt ? ' · edited' : ''}</small></div><button class="more-btn" aria-label="More" data-post="${p._id}" data-author="${esc(a.username || '')}">${ico('ellipsis')}</button></div>`;
   const poll = window.pollHtml ? window.pollHtml(p) : '';
+  if (v2) return p.media?.length ? `<div class="fp-stage">${head}${media}</div>${row}${desc}${poll}${tags}${thread}` : head + desc + poll + tags + thread + row;
   return head + desc + poll + media + tags + thread + row;
 };
-feedCard = function (p) {
-  if (p.isRepost) { const o = p.repostOf; if (!o || o.status !== 'published') return ''; return `<article class="feed-post dynamic-post"><div class="repost-by" data-user="${esc(p.author?.username || '')}">${ico('repeat-2')}<span>${esc(p.author?.username || 'member')} reposted</span></div>${cardBody(o, true)}</article>`; }
-  return `<article class="feed-post dynamic-post">${cardBody(p, true)}</article>`;
+const mkCard = v2 => function (p) {
+  const cls = 'feed-post dynamic-post' + (v2 ? ' fp2' : '');
+  if (p.isRepost) { const o = p.repostOf; if (!o || o.status !== 'published') return ''; return `<article class="${cls}"><div class="repost-by" data-user="${esc(p.author?.username || '')}">${ico('repeat-2')}<span>${esc(p.author?.username || 'member')} reposted</span></div>${cardBody(o, true, v2)}</article>`; }
+  return `<article class="${cls}">${cardBody(p, true, v2)}</article>`;
 };
+feedCard = mkCard(true);                 // feed cards: photo with the author on top (new style)
+const feedCardClassic = mkCard(false);   // post page still uses the classic layout
 const promo = () => `<div class="promo"><button class="promo-x" aria-label="Close">${ico('x')}</button><h3>STAND OUT AS AN ATHLETE</h3><p>Showcase your profile and get highlighted with special badge for athletes.</p><button class="promo-btn">${ico('person-standing')}AthletePro</button></div>`;
 async function toggleFollow(u, btn) {
   if (!token()) return authOpen('login');
@@ -134,13 +138,13 @@ screens.profile = {
   async wire() {
     wireTop(); $('#vX')?.addEventListener('click', () => { sessionStorage.setItem('vbX', '1'); $('#vBanner').remove(); }); $('#vUp')?.addEventListener('click', () => openPurchase(0));
     $('#activatePro').onclick = () => render('dashboard'); $('#karmaCard').onclick = () => render('karma'); $('#oppCard').onclick = () => render('opportunities'); $('#miniComposer').onclick = () => render('create');
-    const ownCtx = () => ({ user: meUser || { username: myName(), displayName: localStorage.getItem('buzzerName') || myName() }, stats: meStats, own: true }); pfBindHero(ownCtx);
+    const ownCtx = () => ({ user: meUser || { username: myName(), displayName: localStorage.getItem('buzzerName') || myName() }, stats: meStats, own: true, menu: ownMenu }); pfBindHero(ownCtx);
     loadProfileFeed();
     const d = await loadMe(); if (!d || currentView !== 'profile') return;
     $('#pfHero').outerHTML = pfHero(d.user, true); refreshIcons(); pfBindHero(ownCtx);
     $('#stFo').textContent = fmt(d.stats.followers); $('#stFg').textContent = fmt(d.stats.following); paintKarma(d.user.karma || 0); paintStreak(d.user.streak); profileExtras(d.user); $('#pBio').textContent = d.user.bio || '';
     localStorage.setItem('buzzerName', d.user.displayName);
-    $('#addAv').onclick = () => $('#avFile').click();
+    $('#addAv').onclick = () => $('#avFile').click(); pfOpenDetail(ownCtx());
     $('#avFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); notify('Uploading photo…'); try { const r = await fetch('/api/uploads/avatar', { method: 'POST', headers: headers(false), body: fd }), j = await r.json(); if (!r.ok) throw new Error(j.error); notify('Photo updated'); render('profile'); } catch (x) { notify(x.message); } };
   }
 };
@@ -219,19 +223,19 @@ screens.create = {
   }
 };
 screens.user = {
-  html() { return `<div class="sub-head"><button class="round bare" id="back">${ico('arrow-left')}</button><span></span><button class="round bare" id="uMenu">${ico('menu')}</button></div><div id="uBody"><div class="feed-loading">Loading…</div></div>`; },
+  html() { return `<div id="uBody"><div class="feed-loading">Loading…</div></div>`; },
   async wire(u) {
-    $('#back').onclick = back;
-    let d; try { const r = await fetch('/api/profile/' + encodeURIComponent(u), { headers: headers(false) }); d = await r.json(); if (!r.ok) throw 0; } catch { $('#uBody').innerHTML = '<div class="feed-empty">Profile not found.</div>'; return; }
+    let d; try { const r = await fetch('/api/profile/' + encodeURIComponent(u), { headers: headers(false) }); d = await r.json(); if (!r.ok) throw 0; } catch { $('#uBody').innerHTML = `<div class="sub-head"><button class="round bare" id="back">${ico('arrow-left')}</button><span></span><span></span></div><div class="feed-empty">Profile not found.</div>`; $('#back').onclick = back; refreshIcons(); return; }
     const us = d.user; let following = d.isFollowing, followers = d.stats.followers;
-    $('#uBody').innerHTML = `${pfHero(us, false)}<div class="p-stats"><span><b id="uUp">0</b> uploads</span><span><b id="uFo">${fmt(followers)}</b> followers</span><span><b>${fmt(d.stats.following)}</b> following</span></div>${us.streak?.count > 1 ? `<div class="streak-chip">${ico('flame')}<span><b>${us.streak.count}-day streak</b></span></div>` : ''}<div class="karma-row">${ico('shield-half')}<span>Newbie • ${new Date(us.createdAt).getFullYear()} • ${us.karma || 0} Karma</span>${ico('chevron-right')}</div><button class="follow-wide" id="uFollow"></button><button class="follow-wide" id="uMsg">${ico('message-circle')}Message</button>${us.bio ? `<p class="u-bio">${esc(us.bio)}</p>` : ''}${pills()}<div id="profileFeed" class="dynamic-feed"></div>`;
-    pfBindHero(() => ({ user: us, stats: { followers, following: d.stats.following }, own: false, isFollowing: () => following, followers: () => followers, toggleFollow: async () => { await fb.onclick(); return fb.dataset.on === '1'; } }));
-    $('#uMsg').onclick = () => token() ? render('chat', us.username) : authOpen('login');
-    const fb = $('#uFollow'); fb.dataset.on = following ? '1' : '';
-    const paintF = () => { fb.innerHTML = `${ico(following ? 'user-check' : 'user-plus')}${following ? 'Following' : 'Follow'}`; refreshIcons(); }; paintF();
-    fb.onclick = async () => { const on = await toggleFollow(us.username, fb); followers += on === following ? 0 : on ? 1 : -1; following = on; $('#uFo').textContent = fmt(followers); paintF(); };
-    $('#uMenu').onclick = () => { sheet(`<div class="sh-group">${item('xShare', 'share', 'Share Profile')}${item('xFollow', following ? 'user-check' : 'user-plus', following ? 'Unfollow User' : 'Follow User')}</div><div class="sh-group">${item('xRep', 'user-x', 'Report User', 1)}${item('xRepP', 'user-x', 'Report Profile Picture', 1)}${item('xBlock', 'user-round-x', 'Block User', 1)}</div>`); $('#xShare').onclick = () => { closeSheets(); shareProfile(us.username); }; $('#xFollow').onclick = () => { closeSheets(); fb.click(); }; $('#xRep').onclick = () => reportSheet('user', us.username); $('#xRepP').onclick = () => reportSheet('profile_picture', us.username); $('#xBlock').onclick = () => blockUser(us.username); };
-    const ps = await postsOf(us.username); if (currentView !== 'user') return; const t = $('#profileFeed'); t.innerHTML = ps.length ? ps.map(feedCard).join('') : '<div class="feed-empty">No posts yet.</div>'; $('#pillPosts').textContent = 'Posts - ' + ps.length; $('#uUp').textContent = ps.length; wireFeed(t); refreshIcons();
+    $('#uBody').innerHTML = `${pfHero(us, false, true)}${pills()}<div id="profileFeed" class="dynamic-feed"></div>`;
+    $('#pfBack').onclick = back;
+    /* Follow state lives on a detached button so toggleFollow() can keep working; the buttons people tap are in the detail view */
+    const fb = document.createElement('button'); fb.dataset.on = following ? '1' : '';
+    fb.onclick = async () => { const on = await toggleFollow(us.username, fb); followers += on === following ? 0 : on ? 1 : -1; following = on; };
+    const openMenu = () => { sheet(`<div class="sh-group">${item('xShare', 'share', 'Share Profile')}${item('xFollow', following ? 'user-check' : 'user-plus', following ? 'Unfollow User' : 'Follow User')}</div><div class="sh-group">${item('xRep', 'user-x', 'Report User', 1)}${item('xRepP', 'user-x', 'Report Profile Picture', 1)}${item('xBlock', 'user-round-x', 'Block User', 1)}</div>`); $('#xShare').onclick = () => { closeSheets(); shareProfile(us.username); }; $('#xFollow').onclick = async () => { closeSheets(); await fb.onclick(); const b = $('#pdMain'); if (b) { b.innerHTML = `${ico(following ? 'user-check' : 'user-plus')}${following ? 'Following' : 'Follow'}`; $('#pdFo').textContent = fmt(followers); refreshIcons(); } }; $('#xRep').onclick = () => reportSheet('user', us.username); $('#xRepP').onclick = () => reportSheet('profile_picture', us.username); $('#xBlock').onclick = () => blockUser(us.username); };
+    const ctx = () => ({ user: us, stats: { followers, following: d.stats.following }, own: false, menu: openMenu, isFollowing: () => following, followers: () => followers, toggleFollow: async () => { await fb.onclick(); return following; } });
+    pfBindHero(ctx); pfOpenDetail(ctx());              // the card with followers / Follow / Messages shows first
+    const ps = await postsOf(us.username); if (currentView !== 'user') return; const t = $('#profileFeed'); if (!t) return; t.innerHTML = ps.length ? ps.map(feedCard).join('') : '<div class="feed-empty">No posts yet.</div>'; $('#pillPosts').textContent = 'Posts - ' + ps.length; wireFeed(t); refreshIcons();
   }
 };
 function openLightbox(src) {
@@ -252,7 +256,7 @@ screens.post = {
     const [more, cm, me] = await Promise.all([postsOf(a.username), fetch(`/api/posts/${id}/comments`).then(r => r.json()).catch(() => ({ comments: [] })), loadMe()]);
     if (currentView !== 'post') return;
     const karma = me?.user?.karma || 0, canComment = !!token(), others = more.filter(p => p._id !== id).slice(0, 5);
-    const body = feedCard(post).replace(/<div class="post-head">.*?<\/small><\/div><button class="more-btn"[^>]*>.*?<\/button><\/div>/s, '').replace(/(<div class="post-media-grid[^"]*") data-open="[^"]*"/, '$1');
+    const body = feedCardClassic(post).replace(/<div class="post-head">.*?<\/small><\/div><button class="more-btn"[^>]*>.*?<\/button><\/div>/s, '').replace(/(<div class="post-media-grid[^"]*") data-open="[^"]*"/, '$1');
     let order = 'top'; const list = () => { const cs = [...(cm.comments || [])]; if (order === 'latest') cs.reverse(); else cs.sort((x, y) => (y.score || 0) - (x.score || 0)); return cs.length ? cs.map(c => `<div class="cm"><div class="cm-av">${userAv(c.author, 'sm')}</div><div class="cm-main"><div class="cm-top"><b>${esc(c.author?.username || 'member')}${vb(c.author)}</b><small>${ago(c.createdAt)}</small><button class="more-btn" aria-label="More">${ico('ellipsis')}</button></div><p>${rich(c.text)}</p><div class="votes"><button class="vt ${c.myVote === 1 ? 'on' : ''}" data-c="${c._id}" data-d="1" aria-label="Upvote">${ico('arrow-big-up')}</button><span>${c.score || 0}</span><button class="vt ${c.myVote === -1 ? 'on' : ''}" data-c="${c._id}" data-d="-1" aria-label="Downvote">${ico('arrow-big-down')}</button></div></div></div>`).join('') : '<div class="feed-empty">No comments yet.</div>'; };
     let threadHtml = '';
     if (post.threadCount || post.threadRoot) { try { const th = await api(`/api/posts/${id}/thread`), all = [th.root, ...th.parts]; threadHtml = `<div class="thread-box"><div class="thread-title">${ico('messages-square')}Thread · ${all.length} posts</div>${all.map((t, i) => `<div class="thread-part ${t._id === id ? 'cur' : ''}" ${t._id === id ? '' : `data-open="${t._id}"`}><span class="tp-n">${i + 1}</span><p>${rich((t.text || '').slice(0, 280)) || 'Photo'}</p></div>`).join('')}</div>`; } catch { } }
