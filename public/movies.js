@@ -24,6 +24,7 @@
     return Math.round(b / 1024) + ' KB';
   };
 
+  const starsHtml = r => { const v = Math.max(0, Math.min(5, Math.round((Number(r) || 0) / 2))); return '<span class="mb-stars">' + '★'.repeat(v) + '<i>' + '★'.repeat(5 - v) + '</i></span>'; };
   const fmtDur = sec => {
     const s = Math.max(0, Math.floor(Number(sec || 0)));
     if (!s) return '';
@@ -260,6 +261,7 @@
                 ${banners.map((b, idx) => `
                   <div class="mb-hero-slide ${idx === 0 ? 'active' : ''}" data-idx="${idx}" style="background-image:url('${esc(b.bannerUrl || b.coverUrl)}')">
                     <div class="mb-hero-scrim"></div>
+                    <span class="mb-pop">${esc(b.badge || 'Popular')}<small>Daily update</small></span>
                     <div class="mb-hero-info">
                       <div class="mb-hero-tags">
                         ${b.badge ? `<span class="mb-badge-inline">${esc(b.badge)}</span>` : ''}
@@ -268,10 +270,13 @@
                         ${b.rating ? `<span>★ ${Number(b.rating).toFixed(1)}</span>` : ''}
                       </div>
                       <h1>${esc(b.title)}</h1>
+                      <div class="mb-m-rate">${starsHtml(b.rating)}<span>${b.rating ? Number(b.rating).toFixed(1) : ''}</span></div>
+                      <div class="mb-m-chips">${(b.genres || []).slice(0, 3).map(g => `<span>${esc(g)}</span>`).join('')}</div>
                       <p>${esc((b.description || '').slice(0, 150))}${(b.description || '').length > 150 ? '…' : ''}</p>
                       <div class="mb-hero-btns">
-                        <button class="mb-watch-btn" data-movie="${esc(b.slug || b._id)}">${ico('play')} Watch Online</button>
+                        <button class="mb-watch-btn" data-movie="${esc(b.slug || b._id)}"><span class="mb-pl-dot">${ico('play')}</span><span class="mb-w-lbl">Watch Online</span><span class="mb-w-lbl-m">Play video</span></button>
                       </div>
+                      ${b.description ? `<div class="mb-story"><b>STORYLINE</b><p>${esc(b.description.slice(0, 170))}${b.description.length > 170 ? '…' : ''}</p></div>` : ''}
                     </div>
                   </div>
                 `).join('')}
@@ -423,6 +428,23 @@
               </div>
             </div>
 
+            <section class="mb-m-detail">
+              <div class="mb-m-head">
+                ${m.coverUrl ? `<img class="mb-m-poster" src="${esc(m.coverUrl)}" alt="">` : `<div class="mb-m-poster ph">${ico('film')}</div>`}
+                <div class="mb-m-info">
+                  <small>Title :</small><h2>${esc(m.title)}</h2>
+                  ${m.durationSec ? `<small>Running Time:</small><b>${fmtDur(m.durationSec)}</b>` : ''}
+                  ${m.releaseDate || m.year ? `<small>Release Date:</small><b>${esc(m.releaseDate || m.year)}</b>` : ''}
+                  ${m.rating ? `<div class="mb-m-rate">${starsHtml(m.rating)}<span>${Number(m.rating).toFixed(1)}</span></div>` : ''}
+                  <button class="mb-play-pill" id="mbPlayPill"><span class="mb-pl-dot">${ico('play')}</span>Play video</button>
+                </div>
+              </div>
+              <div class="mb-m-sheet">
+                <h3>STORYLINE</h3>
+                <p>${esc(m.description || 'No description provided.')}</p>
+                ${(m.cast || []).length ? `<div class="mb-m-casthead"><h3>FULL CAST &amp; CREW</h3></div><div class="mb-m-cast">${m.cast.map(c => `<div class="mb-m-cc"><div class="mb-m-av">${c.avatarUrl ? `<img src="${esc(c.avatarUrl)}" alt="">` : esc(c.name[0]?.toUpperCase() || 'C')}</div><b>${esc(c.name)}</b><small>${esc(c.role || '')}</small></div>`).join('')}</div>` : ''}
+              </div>
+            </section>
             <div class="mb-info-bar">
               <div class="mb-info-main">
                 <h1>${esc(m.title)}${playData.episodeTitle ? ` <small>· ${esc(playData.episodeTitle)}</small>` : ''}</h1>
@@ -549,6 +571,7 @@
             refreshIcons();
           };
 
+          $('#mbPlayPill')?.addEventListener('click', () => { const v = $('#mbVideo'); if (!v) return; v.scrollIntoView({ behavior: 'smooth', block: 'center' }); v.play?.().catch(() => {}); });
           $('#mbLikeBtn').onclick = async () => {
             if (!token()) return authOpen('login');
             if (m.isDemo) return notify('Publish to MongoDB to persist likes');

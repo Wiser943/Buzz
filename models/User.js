@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema({
   avatarUrl: { type: String, default: '' },
   coverUrl: { type: String, default: '' },
   bio: { type: String, default: '', maxlength: 300 },
+  socials: { instagram: { type: String, default: '', maxlength: 50 }, x: { type: String, default: '', maxlength: 50 }, youtube: { type: String, default: '', maxlength: 50 }, tiktok: { type: String, default: '', maxlength: 50 } },
   isVerified: { type: Boolean, default: false },
   role: { type: String, enum: ['user', 'moderator', 'admin'], default: 'user' },
   karma: { type: Number, default: 0, min: 0 },

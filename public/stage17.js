@@ -16,6 +16,7 @@ const LEVELS = [
   { name: 'Legend', min: 6000, c: 1, b: 3, blurb: 'The highest honour on Buzzer.' }
 ];
 const levelOf = k => LEVELS.reduce((a, l, i) => k >= l.min ? i : a, 0);
+window.karmaLevelName = k => LEVELS[levelOf(Number(k) || 0)].name;
 window.paintKarma = k => { const i = levelOf(k); $('#karmaName') && ($('#karmaName').textContent = LEVELS[i].name); $('#karmaTxt') && ($('#karmaTxt').textContent = `Level ${i + 1} · ${k} Karma`); };
 const badge = (i, state) => {
   const L = LEVELS[i], on = state === 'on', done = state === 'done';
@@ -65,7 +66,7 @@ window.profileExtras = u => {
   if (u.proDashboard && $('#activatePro')) $('#activatePro').textContent = 'Open';
   if (u.emailVerified === false && !sessionStorage.getItem('mvX') && !$('#mailBanner')) {
     const b = document.createElement('div'); b.className = 'mail-banner'; b.id = 'mailBanner'; b.innerHTML = `${ico('mail-warning')}<span>Verify your email to secure your account</span><button id="mvSend">Send link</button><button class="x" id="mvX" aria-label="Dismiss">${ico('x')}</button>`;
-    ($('.pf-hero') || $('.p-hero'))?.after(b); refreshIcons();
+    $('#ptExtras')?.prepend(b); refreshIcons();
     $('#mvX').onclick = () => { sessionStorage.setItem('mvX', '1'); b.remove(); };
     $('#mvSend').onclick = async () => { try { const d = await api('/api/auth/verify/send', 'POST'); notify(d.message); } catch (e) { notify(e.message); } };
   }

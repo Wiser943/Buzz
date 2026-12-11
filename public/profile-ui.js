@@ -10,7 +10,7 @@
    When users can save their own links, set PF_SOCIALS_MOCK = false and send
    user.socials = { instagram: 'handle', x: 'handle', youtube: 'handle', tiktok: 'handle' }
    from /api/profile. Only the platforms a user filled in will show, and they open in a new tab. */
-const PF_SOCIALS_MOCK = true;
+const PF_SOCIALS_MOCK = false;
 const PF_SOCIALS = [
   { k: 'instagram', label: 'Instagram', base: 'https://instagram.com/', svg: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/>' },
   { k: 'x', label: 'X', base: 'https://x.com/', svg: '<path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/>' },
@@ -20,9 +20,10 @@ const PF_SOCIALS = [
 const pfSocialList = u => PF_SOCIALS
   .map(s => ({ ...s, handle: PF_SOCIALS_MOCK ? u.username : String(u.socials?.[s.k] || '').replace(/^@/, '').trim() }))
   .filter(s => s.handle);
-const pfDock = u => {
-  const list = pfSocialList(u); if (!list.length) return '';
-  return `<nav class="pf-dock" aria-label="Social links">${list.map(s => `<button type="button" class="pf-soc" data-soc="${s.k}" aria-label="${s.label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${s.svg}</svg></button>`).join('')}</nav>`;
+const pfDock = (u, own) => {
+  const list = pfSocialList(u);
+  if (!list.length) return own ? `<nav class="pf-dock pf-dock-empty" aria-label="Social links"><button type="button" class="pf-addsoc" data-addsoc>${ico('plus')}Add your social links</button></nav>` : '';
+  return `<nav class="pf-dock" aria-label="Social links">${list.map(s => `<button type="button" class="pf-soc" data-soc="${s.k}" aria-label="${s.label}: @${esc(s.handle)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${s.svg}</svg></button>`).join('')}</nav>`;
 };
 const pfWireDock = (root, u) => root.querySelectorAll('[data-soc]').forEach(b => b.onclick = () => {
   const s = pfSocialList(u).find(x => x.k === b.dataset.soc); if (!s) return;
@@ -31,7 +32,7 @@ const pfWireDock = (root, u) => root.querySelectorAll('[data-soc]').forEach(b =>
 });
 
 /* ---------- hero (the first thing on every profile) ---------- */
-const pfRole = u => u.badgePlan === 'athlete' ? ['Athlete', 'trophy'] : u.badgePlan === 'creator' ? ['Creator', 'sparkles'] : u.role === 'admin' ? ['Admin', 'shield-check'] : u.role === 'moderator' ? ['Moderator', 'shield'] : ['Member', 'user-round'];
+const pfRole = u => [window.karmaLevelName ? karmaLevelName(u.karma || 0) : 'Newbie', 'shield-half'];
 function pfHero(u, own, withBack) {
   const nm = u.displayName || u.username || 'Buzzer member', [role, icon] = pfRole(u);
   const photo = u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt="">` : `<div class="pf-ph">${esc(nm[0].toUpperCase())}</div>`;
@@ -74,7 +75,7 @@ function pfOpenDetail(c) {
     <button type="button" class="pf-tile pf-vid" id="pdVid" aria-label="Exclusive video, 21 minutes 24 seconds"><span class="pf-play">${ico('play')}</span><span class="pf-dur">${ico('lock')}21:24</span></button>
     <button type="button" class="pf-tile pf-wide" id="pdUnlock"><div><small>${ico('sparkles')}The best price</small><b>Unlock all exclusive content</b><span>${own ? 'Preview your subscriber page' : 'Upgrade to Silver'}</span></div><div class="pf-env">${ico('mail')}</div></button>
   </div>
-  ${pfDock(u)}`;
+  ${pfDock(u, own)}`;
   document.body.append(l); document.body.classList.add('pf-open', 'no-scroll'); refreshIcons();
   document.addEventListener('keydown', pfKey);
   const q = id => l.querySelector(id);
@@ -91,7 +92,7 @@ function pfOpenDetail(c) {
     b.innerHTML = `${ico(on ? 'user-check' : 'user-plus')}${on ? 'Following' : 'Follow'}`; refreshIcons();
     const fo = c.followers && c.followers(); if (fo != null) q('#pdFo').textContent = fmt(fo);
   };
-  pfWireDock(l, u);
+  pfWireDock(l, u); l.querySelector('[data-addsoc]')?.addEventListener('click', () => { pfCloseDetail(); render('profileEdit'); });
 }
 
 /* ---------- plan sheet (mock: nothing is charged) ---------- */

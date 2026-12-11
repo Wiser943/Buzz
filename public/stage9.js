@@ -37,10 +37,9 @@ document.addEventListener('click', e => {
   e.stopPropagation(); window.__anchor = { r: b.getBoundingClientRect(), t: Date.now() }; if (b.dataset.author === myName()) return ownPostSheet(b.dataset.post);
   const art = b.closest('article'), fl = art?.querySelector('.follow-link'), following = !!fl && /Following/i.test(fl.textContent), text = (art?.querySelector('.post-text')?.textContent || '').trim(), url = location.origin + '/post/' + b.dataset.post;
   window.__anchor = { r: b.getBoundingClientRect(), t: Date.now() };
-  sheet(`<div class="sh-group">${item('mpShare', 'share', 'Share to…')}${item('mpProf', 'circle-user-round', 'View User Profile')}${item('mpFollow', following ? 'user-round-check' : 'user-round-plus', following ? 'Unfollow User' : 'Follow User')}${text ? item('mpTr', 'languages', 'Translate Description') : ''}</div><div class="sh-group">${item('mpRep', 'flag', 'Report Post', 1)}${item('mpBlk', 'user-round-x', 'Block User', 1)}${item('mpRepU', 'flag', 'Report User', 1)}</div>`);
-  $('#mpShare').onclick = () => { closeSheets(); navigator.share ? navigator.share({ url }).catch(() => {}) : navigator.clipboard?.writeText(url).then(() => notify('Link copied')); };
-  $('#mpProf').onclick = () => render('user', b.dataset.author);
-  $('#mpFollow').onclick = async () => { closeSheets(); if (fl) return fl.click(); const bt = document.createElement('button'); bt.dataset.on = following ? '1' : ''; const on = await toggleFollow(b.dataset.author, bt); notify(on ? 'Following' : 'Unfollowed'); };
+  const copy = (t, m) => { closeSheets(); (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => notify(m), () => notify('Could not copy')); };
+  sheet(`<div class="sh-group">${item('mpCopy', 'link', 'Copy link')}${text ? item('mpCopyT', 'copy', 'Copy text') : ''}${text ? item('mpTr', 'languages', 'Translate Description') : ''}</div><div class="sh-group">${item('mpRep', 'flag', 'Report Post', 1)}${item('mpBlk', 'user-round-x', 'Block User', 1)}${item('mpRepU', 'flag', 'Report User', 1)}</div>`);
+  $('#mpCopy').onclick = () => copy(url, 'Link copied'); $('#mpCopyT')?.addEventListener('click', () => copy(text, 'Text copied'));
   $('#mpTr')?.addEventListener('click', () => { closeSheets(); window.open('https://translate.google.com/?sl=auto&tl=en&op=translate&text=' + encodeURIComponent(text.slice(0, 1500)), '_blank', 'noopener'); });
   $('#mpRep').onclick = () => reportSheet('post', b.dataset.author, b.dataset.post); $('#mpBlk').onclick = () => blockUser(b.dataset.author); $('#mpRepU').onclick = () => reportSheet('user', b.dataset.author);
 }, true);

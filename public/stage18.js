@@ -99,12 +99,13 @@ const store = { get: () => { try { return JSON.parse(sessionStorage.getItem(KEY)
 const fmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[*-] /gm, '• ').replace(/\n/g, '<br>');
 const SUGGEST = ['Explain the offside rule', 'Write a caption for my match-day photo', 'Give me a post idea about my team', 'How do karma levels work?'];
 S.assistant = {
-  html() { return `<div class="sub-head"><button class="round bare" id="back" aria-label="Back">${ico('arrow-left')}</button><div class="ai-head"><span class="ai-logo sm">B</span><span><b>Buzzer AI</b><small id="aiSub">Sports and Buzzer help</small></span></div><button class="round bare" id="aiClear" aria-label="Clear chat">${ico('trash-2')}</button></div><div class="chat-log ai-log" id="aiLog"></div><div class="ai-note">AI can make mistakes. Do not share passwords or private details.</div><div class="chat-bar" id="aiBar"><input id="aiIn" maxlength="1000" placeholder="Ask anything about sports or Buzzer…" autocomplete="off"><button id="aiSend" aria-label="Send">${ico('send')}</button></div>`; },
+  html() { return `<div class="ai2"><div class="ai2-top"><button class="ai2-ic" id="back" aria-label="Back">${ico('arrow-left')}</button><div class="ai2-pill"><span>Buzzer AI</span><i>•</i><small id="aiSub">Sports and Buzzer help</small></div><button class="ai2-ic" id="aiClear" aria-label="New chat">${ico('square-pen')}</button></div><div class="chat-log ai-log ai2-log" id="aiLog"></div><div class="ai2-bar" id="aiBar"><div class="ai2-box"><input id="aiIn" maxlength="1000" placeholder="How can I help you today?" autocomplete="off" aria-label="Message Buzzer AI"><div class="ai2-tools"><button type="button" class="ai2-plus" id="aiPlus" aria-label="Prompt ideas">${ico('plus')}</button><span class="ai2-model">Buzzer AI ${ico('chevron-down')}</span><button type="button" class="ai2-send" id="aiSend" aria-label="Send">${ico('arrow-up')}</button></div></div><div class="ai2-note">AI can make mistakes. Do not share passwords or private details.</div></div></div>`; },
   async wire() {
     $('#back').onclick = back; const log = $('#aiLog'); let msgs = store.get(), busy = false, enabled = true;
     const draw = () => {
-      log.innerHTML = msgs.length ? msgs.map(m => `<div class="bub ${m.role === 'user' ? 'me' : 'ai'}">${fmt(m.text)}</div>`).join('') : `<div class="ai-empty"><span class="ai-logo big">B</span><h3>Hi, I’m Buzzer AI</h3><p>Ask me about rules, history and tactics, get help writing posts and captions, or learn how Buzzer works.</p><div class="ai-sug">${SUGGEST.map(s => `<button>${s}</button>`).join('')}</div></div>`;
-      log.querySelectorAll('.ai-sug button').forEach(b => b.onclick = () => send(b.textContent)); window.scrollTo(0, document.body.scrollHeight);
+      const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening', nm = (localStorage.getItem('buzzerName') || '').split(' ')[0];
+      log.innerHTML = msgs.length ? msgs.map(m => `<div class="bub ${m.role === 'user' ? 'me' : 'ai'}">${fmt(m.text)}</div>`).join('') : `<div class="ai-empty ai2-empty"><span class="ai-logo big">B</span><h3>${hello}${nm ? ', ' + esc(nm) : ''}</h3><div class="ai-sug">${SUGGEST.map(s => `<button>${s}</button>`).join('')}</div></div>`;
+      log.querySelectorAll('.ai-sug button').forEach(b => b.onclick = () => send(b.textContent)); if (msgs.length) window.scrollTo(0, document.body.scrollHeight);
     };
     const send = async text => {
       text = (text ?? $('#aiIn').value).trim(); if (!text || busy) return; if (!enabled) return notify('The assistant is not set up yet');
@@ -113,6 +114,7 @@ S.assistant = {
       catch (e) { $('#aiTyping')?.remove(); log.insertAdjacentHTML('beforeend', `<div class="bub ai err">${esc(e.message)}</div>`); busy = false; return; }
       busy = false; draw();
     };
+    $('#aiPlus').onclick = () => { sheet(`<div class="sh-group">${SUGGEST.map((t, i) => item('aiS' + i, 'sparkles', t)).join('')}</div>`); SUGGEST.forEach((t, i) => $('#aiS' + i).onclick = () => { closeSheets(); send(t); }); };
     $('#aiSend').onclick = () => send(); $('#aiIn').onkeydown = e => { if (e.key === 'Enter') send(); };
     $('#aiClear').onclick = () => { if (!msgs.length) return; msgs = []; store.set(msgs); draw(); };
     draw();

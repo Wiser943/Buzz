@@ -14,6 +14,7 @@ const Membership = require('../models/Membership');
 const User = require('../models/User');
 const { scan, autoReport } = require('../services/moderation.service');
 
+const { attachParticipants } = require('../services/participants');
 const populateAuthor = { path: 'author', select: 'username displayName avatarUrl isVerified' };
 const populateRepost = { path: 'repostOf', select: 'text media mediaType author createdAt status likes commentsCount repostsCount', populate: populateAuthor };
 const visible = p => !p.isRepost || (p.repostOf && p.repostOf.status === 'published');
@@ -42,7 +43,7 @@ router.get('/', optionalAuth, async (req, res, next) => {
     if (req.query.before && mongoose.isValidObjectId(req.query.before)) query._id = { $lt: req.query.before };
     if (mongoose.isValidObjectId(req.query.community)) query.community = req.query.community;
     const raw = await Post.find(query).sort({ _id: -1 }).limit(limit).populate(populateAuthor).populate(populateRepost);
-    res.json({ posts: raw.filter(visible), nextCursor: raw.length === limit ? raw[raw.length - 1]._id : null });
+    res.json({ posts: await attachParticipants(raw.filter(visible)), nextCursor: raw.length === limit ? raw[raw.length - 1]._id : null });
   } catch (err) { next(err); }
 });
 router.get('/:id', optionalAuth, async (req, res, next) => {
