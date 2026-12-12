@@ -29,11 +29,11 @@
 
   /* ---------- More menu ---------- */
   const E = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const go = [['apps', 'smartphone', 'Mod Apps'], ['movies', 'film', 'Movies'], ['learn', 'book-open', 'Learn'], ['labs', 'flask-conical', 'Labs'], ['games', 'gamepad-2', 'Games'], ['sports', 'trophy', 'Sports'], ['music', 'music', 'Music'], ['communities', 'users', 'Communities'], ['opportunities', 'briefcase', 'Opportunities'], ['settings', 'settings', 'Settings']];
+  const go = [['apps', 'smartphone', 'Mod Apps'], ['movies', 'film', 'Movies'], ['learn', 'book-open', 'Learn'], ['labs', 'flask-conical', 'Labs'], ['games', 'gamepad-2', 'Games'], ['sports', 'trophy', 'Sports'], ['music', 'music', 'Music'], ['communities', 'users', 'Communities']];
   const links = [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/about', 'About'], ['/dmca', 'DMCA'], ['/contact', 'Contact']];
   const LANGS = [['en', 'English'], ['pcm', 'Naijá Pidgin'], ['ha', 'Hausa'], ['yo', 'Yorùbá'], ['ig', 'Igbo']];
   function openMore() {
-    const alerts = ['apps', 'matches'].map(t => `<button class="more-alert" data-t="${t}"><span>${t === 'apps' ? 'New mod apps' : 'Match alerts (kickoff & results)'}</span><i class="more-sw ${window.buzzerPush.has(t) ? 'on' : ''}"></i></button>`).join('');
+    const alerts = ['matches'].map(t => `<button class="more-alert" data-t="${t}"><span>${t === 'apps' ? 'New mod apps' : 'Match alerts (kickoff & results)'}</span><i class="more-sw ${window.buzzerPush.has(t) ? 'on' : ''}"></i></button>`).join('');
     const saver = `<button class="more-alert" id="saverRow"><span>Data saver (smaller, lazy media)</span><i class="more-sw ${window.buzzerSaver.on() ? 'on' : ''}"></i></button>`;
     const lang = localStorage.getItem('buzzerLang') || 'en';
     sheet(`<h3 class="sh-title">More</h3><div class="more-grid">${go.map(([v, i, n]) => `<button class="more-item" data-go="${v}"><i data-lucide="${i}"></i><span>${n}</span></button>`).join('')}<button class="more-item" data-act="reels"><i data-lucide="clapperboard"></i><span>Reels</span></button><button class="more-item" data-act="leagues"><i data-lucide="swords"></i><span>Leagues</span></button><button class="more-item" data-act="invite"><i data-lucide="gift"></i><span>Invite &amp; earn</span></button></div><div class="more-sec">Alerts &amp; data</div>${alerts}${saver}<div class="more-sec">Language</div><div class="more-langs">${LANGS.map(([c, n]) => `<button class="more-lang ${c === lang ? 'on' : ''}" data-lang="${c}">${n}</button>`).join('')}</div><div class="more-links">${links.map(([h, n]) => `<a href="${h}">${n}</a>`).join('')}</div>`);

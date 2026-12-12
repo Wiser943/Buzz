@@ -1899,3 +1899,103 @@ body[data-view=invite] .bottom-nav{display:flex}
 }
 .mbp-x{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#2a2d31;color:#fff}.mbp-x [data-lucide]{width:16px;height:16px}
 .mbp-menu .mb-ctrl-group:first-of-type{padding-right:36px}
+
+/* ===== round 5: fixes and polish ===== */
+/* hidden check-in card must really hide (display:flex was overriding [hidden]) */
+.checkin[hidden],.checkin:empty{display:none!important}
+
+/* home: header stays put, cards get a little side room */
+@media(max-width:900px){
+  body[data-view=home] .topbar{position:fixed;top:0;left:0;right:0;width:100%;z-index:40}
+  body[data-view=home] .main-content{padding-top:60px}
+}
+.feed-post.fp2{margin:8px 10px!important;max-width:calc(100% - 20px)}
+@media(min-width:701px){.feed-post.fp2{max-width:560px}}
+.dynamic-feed{overflow-x:clip}
+
+/* karma medals: three across */
+.k-grid{grid-template-columns:repeat(3,1fr)!important;gap:22px 4px!important;padding-left:8px!important;padding-right:8px!important}
+.k-item b{font-size:13.5px}.k-item small{font-size:11.5px}
+.k-item svg{max-width:84px;height:auto}
+
+/* professional dashboard: less side padding */
+body[data-view=dashboard] .d-tiles{padding:10px 10px}
+body[data-view=dashboard] .d-card,body[data-view=dashboard] .d-post,body[data-view=dashboard] .d-hero{margin-left:10px!important;margin-right:10px!important}
+body[data-view=dashboard] .sec-title{margin-left:12px!important;margin-right:12px!important}
+
+/* Create sheet */
+.cr-head{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin:2px 0 14px}.cr-head h3{margin:0;text-align:center;font-size:17px}
+.cr-x{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:#cfd3d5;background:none}.cr-x [data-lucide]{width:22px;height:22px}
+.cr-big{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 4px}
+.cr-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;height:112px;border-radius:20px;background:#202226;color:#d9dcde;font-size:14px;font-weight:600}
+.cr-tile [data-lucide]{width:32px;height:32px;color:#fff}.cr-tile:active{background:#2a2c31}
+.cr-small{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:22px 4px 10px}
+.cr-dot{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;color:#c9cdcf;font-size:12.5px}
+.cr-dot i{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#202226}.cr-dot i [data-lucide]{width:25px;height:25px;color:#fff}.cr-dot:active i{background:#2d3036}
+
+/* Invite page: everything fits on one phone screen */
+@media(max-width:900px){
+  body[data-view=invite] .main-content{padding-bottom:0}
+  .inv{height:calc(100dvh - 84px);min-height:0;padding:0 12px 4px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+  .inv-top{padding:4px 0 2px;grid-template-columns:40px 1fr 40px}
+  .inv-card{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 12px;gap:2px;border-radius:22px}
+  .inv-brand{margin:0 0 6px;font-size:18px}.inv-brand img{width:24px;height:24px}
+  .inv-qr{width:min(200px,27dvh);margin:0 auto 8px;border-radius:16px}
+  .inv-card h2{font-size:20px}.inv-card h3{font-size:18px;margin:0 0 4px}.inv-card p{font-size:13px}
+  .inv-help{margin:0;font-size:12.5px;line-height:1.35}
+  .inv-box{margin:0;padding:9px 10px 9px 14px;border-radius:14px}.inv-box small{font-size:10px;letter-spacing:1.6px}
+  .inv-code{font-size:22px}.inv-link{font-size:13px}
+  .inv-copy{width:38px;height:38px}
+  .inv-stat{display:none}
+  .inv-share{position:static;height:46px;margin:0;border-radius:14px;font-size:16px}
+}
+
+/* Edit profile */
+.ep{display:flex;flex-direction:column;gap:14px;padding:6px 14px 24px;max-width:560px;margin:0 auto}
+.ep-photo{position:relative;width:112px;height:112px;margin:6px auto 0}
+.ep-photo .av-wrap,.ep-photo .av{width:112px;height:112px;font-size:40px}
+.ep-cam{position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#fff;color:#000;border:3px solid #000}.ep-cam [data-lucide]{width:18px;height:18px}
+.ep-link{align-self:center;background:none;color:var(--green,#18d978);font-weight:700;font-size:14px;padding:2px 8px;margin-top:-6px}
+.ep-card{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:20px;background:#111214;border:1px solid #1f2225}
+.ep-card h4{margin:0;font-size:15px}.ed-hint{margin:-2px 0 6px;font-size:12.5px;color:#8c9296}
+.ep-card label{font-size:12.5px;font-weight:600;color:#9aa0a6;margin-top:4px}.ep-card label:first-child{margin-top:0}
+.ep-card input,.ep-card textarea{width:100%;background:#0a0b0c;border:1px solid #2a2d31;border-radius:12px;color:#fff;padding:13px 14px;font:inherit;outline:0}
+.ep-card input:focus,.ep-card textarea:focus{border-color:#4a4f55}
+.ep-card textarea{resize:none;min-height:104px;line-height:1.45}
+.ed-soc{display:flex;align-items:center;gap:10px;margin:0}
+.ed-ico{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#1b1d20;color:#e7e9ea}.ed-ico svg{width:21px;height:21px}
+.ed-soc input{flex:1;min-width:0}
+.ep-save{height:52px;border-radius:26px;background:#fff;color:#000;font-size:16px;font-weight:800}
+.ep-save:disabled{opacity:.6}
+
+/* Ads manager */
+.am{display:flex;flex-direction:column;gap:14px;padding:4px 14px 24px;max-width:560px;margin:0 auto}
+.am-intro{display:flex;gap:12px;align-items:flex-start;margin:0;padding:14px;border-radius:16px;background:rgba(24,217,120,.08);border:1px solid rgba(24,217,120,.2);font-size:13.5px;line-height:1.45;color:#b9c4be}
+.am-intro [data-lucide]{flex:none;width:22px;height:22px;color:var(--green,#18d978);margin-top:1px}
+.am-card{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:20px;background:#111214;border:1px solid #1f2225}
+.am-card label{font-size:12.5px;font-weight:600;color:#9aa0a6;margin-top:6px}.am-card label:first-child{margin-top:0}.am-card label em{font-style:normal;font-weight:400;color:#6f757a}
+.am-card input:not([type=file]),.am-card textarea,.am-card select{width:100%;background:#0a0b0c;border:1px solid #2a2d31;border-radius:12px;color:#fff;padding:13px 14px;font:inherit;outline:0}
+.am-card textarea{resize:none;line-height:1.45}
+.am-card select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#0a0b0c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23aab0b5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center}
+.am-card input:focus,.am-card textarea:focus,.am-card select:focus{border-color:#4a4f55}
+.am-file{display:flex!important;align-items:center;gap:10px;height:56px;margin-top:0!important;padding:0 14px;border-radius:12px;border:1.5px dashed #34383d;background:#0a0b0c;color:#aeb4b8!important;font-size:14px!important;font-weight:500!important;cursor:pointer}
+.am-file [data-lucide]{width:20px;height:20px;color:#cfd3d5}.am-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.am-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.am-row>div{display:flex;flex-direction:column;gap:8px;min-width:0}.am-row label{margin-top:6px}
+.am-submit{height:52px;margin-top:8px;border-radius:26px;background:#fff;color:#000;font-size:16px;font-weight:800}
+.am .sec-title{margin:6px 2px 0!important}
+.am .ad-card{margin:0!important}
+.ed-soc .ed-ico{width:44px;height:44px}
+body[data-view=invite] .main-content>.inv{margin:0 auto!important}
+
+/* post page: one consistent gutter, comment bar pinned to the bottom of the screen */
+body[data-view=post] .main-content{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:0!important}
+body[data-view=post] #pBody{flex:1;display:flex;flex-direction:column;min-height:0}
+body[data-view=post] #pBody>*{margin-left:0!important;margin-right:0!important;max-width:none}
+body[data-view=post] .post-detail{padding:14px 14px 8px!important;background:transparent!important;border:0!important}
+body[data-view=post] .post-detail .post-text{padding:0!important;margin:0 0 12px;font-size:17px;line-height:1.55;color:#dde0e2}
+body[data-view=post] .post-detail .post-media-grid{margin:0 0 12px}
+body[data-view=post] .post-detail .pill-row,body[data-view=post] .post-detail .post-tags{padding:0!important;margin-left:0!important}
+body[data-view=post] .cm2-sec{flex:1 0 auto}
+body[data-view=post] .cm2-bar{margin-top:auto;position:sticky;bottom:0}
+body[data-view=post] .post-detail>article.feed-post{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;border-radius:0!important}
+body[data-view=dashboard] #dBody{margin-left:0!important;margin-right:0!important}
