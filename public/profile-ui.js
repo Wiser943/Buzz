@@ -34,12 +34,21 @@ const pfWireDock = (root, u) => root.querySelectorAll('[data-soc]').forEach(b =>
 /* ---------- hero (the first thing on every profile) ---------- */
 const pfRole = u => [window.karmaLevelName ? karmaLevelName(u.karma || 0) : 'Newbie', 'shield-half'];
 function pfHero(u, own, withBack) {
-  const nm = u.displayName || u.username || 'Buzzer member', [role, icon] = pfRole(u);
+  const nm = u.displayName || u.username || 'Buzzer member', [role, icon] = pfRole(u), bio = (u.bio || '').trim();
   const photo = u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt="">` : `<div class="pf-ph">${esc(nm[0].toUpperCase())}</div>`;
-  return `<section class="pf-hero${withBack ? ' pf-full' : ''}" id="pfHero"><div class="pf-photo">${photo}</div><button type="button" class="pf-wheel" id="pfSub" aria-label="Subscribe">${ico('sparkles')}</button>${withBack ? `<button type="button" class="pf-back" id="pfBack" aria-label="Back">${ico('arrow-left')}</button>` : ''}${own ? `<button type="button" class="pf-cam" id="addAv" aria-label="Change photo">${ico('camera')}</button>` : ''}<div class="pf-info"><span class="pf-chip">${ico(icon)}${role}</span><h2>${esc(nm)}${vb(u)}</h2><p>@${esc(u.username || '')}</p></div></section>`;
+  const chip = own ? `<button type="button" class="pf-chip pf-chip-btn" id="pfKarma" aria-label="Open karma and achievements">${ico(icon)}${role}${ico('chevron-right')}</button>` : `<span class="pf-chip">${ico(icon)}${role}</span>`;
+  const bioBtn = bio || own ? `<button type="button" class="pf-bio-btn" id="pfBioBtn" aria-expanded="false" aria-controls="pfBio" aria-label="Show bio">${ico('chevron-down')}</button>` : '';
+  const bioBox = bio || own ? `<div class="pf-bio" id="pfBio" hidden>${bio ? esc(bio) : 'No bio yet. <button type="button" class="pf-bio-add" id="pfBioAdd">Add one</button>'}</div>` : '';
+  return `<section class="pf-hero${withBack ? ' pf-full' : ''}${own ? ' pf-own' : ''}" id="pfHero"><div class="pf-photo">${photo}</div><button type="button" class="pf-wheel" id="pfSub" aria-label="Subscribe">${ico('sparkles')}</button>${withBack ? `<button type="button" class="pf-back" id="pfBack" aria-label="Back">${ico('arrow-left')}</button>` : ''}${own ? `<button type="button" class="pf-cam" id="addAv" aria-label="Change photo">${ico('camera')}</button>` : ''}<div class="pf-info">${chip}<h2>${esc(nm)}${vb(u)}</h2><p class="pf-handle"><span>@${esc(u.username || '')}</span>${bioBtn}</p>${bioBox}</div></section>`;
 }
 /* getCtx() is called when the button is tapped, so the detail view always shows fresh numbers */
-function pfBindHero(getCtx) { const b = $('#pfSub'); if (b) b.onclick = () => pfOpenDetail(getCtx()); }
+function pfBindHero(getCtx) {
+  const b = $('#pfSub'); if (b) b.onclick = () => pfOpenDetail(getCtx());
+  $('#pfKarma')?.addEventListener('click', () => render('karma'));
+  const t = $('#pfBioBtn'), box = $('#pfBio');
+  if (t && box) t.onclick = () => { const open = box.hidden; box.hidden = !open; t.setAttribute('aria-expanded', open); t.classList.toggle('open', open); t.setAttribute('aria-label', open ? 'Hide bio' : 'Show bio'); };
+  $('#pfBioAdd')?.addEventListener('click', () => render('profileEdit'));
+}
 
 /* ---------- detail view (opened by the Subscribe wheel) ---------- */
 function pfCloseDetail() {

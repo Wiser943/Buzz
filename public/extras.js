@@ -95,13 +95,15 @@
     const card = document.createElement('div'); card.id = 'checkinCard'; card.className = 'checkin'; card.hidden = true; anchor.parentNode.insertBefore(card, anchor);
     try {
       let s = await api('/api/engage/status');
+      const done = () => { card.classList.add('ci-out'); setTimeout(() => card.remove(), 450); };
       const draw = () => {
+        if (s.checkedInToday) return card.remove();            // already claimed today: nothing to show
         card.hidden = false;
-        card.innerHTML = s.checkedInToday ? `<span>✅ Checked in today · <b>🔥 ${s.streak}-day streak</b></span><small>Come back tomorrow</small>` : `<span><b>Daily check-in</b> · 🔥 ${s.streak ? s.streak + '-day streak' : 'start a streak'}</span><button id="ciGo">Check in${s.nextReward ? ' +' + s.nextReward : ''}</button>`;
+        card.innerHTML = `<span class="ci-ico">🔥</span><div class="ci-txt"><b>Daily check-in</b><small>${s.streak ? s.streak + '-day streak · keep it going' : 'Start your streak today'}</small></div><button id="ciGo">Claim${s.nextReward ? ' +' + s.nextReward : ''}</button>`;
         $q('#ciGo', card)?.addEventListener('click', async e => {
-          e.currentTarget.disabled = true;
-          try { const r = await api('/api/engage/checkin', 'POST', {}); notify(`+${r.reward} karma! 🔥 ${r.streak}-day streak`); s = await api('/api/engage/status'); } catch (er) { notify(er.message); s.checkedInToday = true; }
-          draw();
+          const btn = e.currentTarget; btn.disabled = true;
+          try { const r = await api('/api/engage/checkin', 'POST', {}); notify(`+${r.reward} karma! 🔥 ${r.streak}-day streak`); card.innerHTML = `<span class="ci-ico">✅</span><div class="ci-txt"><b>+${r.reward} karma claimed</b><small>🔥 ${r.streak}-day streak</small></div>`; setTimeout(done, 1500); }
+          catch (er) { notify(er.message); done(); }
         });
       };
       draw();

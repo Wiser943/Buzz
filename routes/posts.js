@@ -192,11 +192,19 @@ router.post('/:id/comments', auth, rateLimit({ windowMs: 600e3, max: 40, by: 'us
     const sc = scan(text); if (sc.reject) return res.status(400).json({ error: 'Your comment contains disallowed words.' });
     const post = await Post.findById(req.params.id);
     if (!post || post.status !== 'published') return res.status(404).json({ error: 'Post not found.' });
-    const comment = await Comment.create({ post: post._id, author: req.user._id, text });
+    let parent = null, parentAuthor = null;
+    if (req.body.parent) {
+      if (!mongoose.isValidObjectId(req.body.parent)) return res.status(400).json({ error: 'Invalid reply target.' });
+      const pc = await Comment.findOne({ _id: req.body.parent, post: post._id }).select('author');
+      if (!pc) return res.status(404).json({ error: 'The comment you are replying to is gone.' });
+      parent = pc._id; parentAuthor = pc.author;
+    }
+    const comment = await Comment.create({ post: post._id, author: req.user._id, text, parent });
     post.commentsCount += 1;
     await post.save();
     streak.touch(req.user._id); notifyMentions(text, req.user._id, post._id);
     await notify(post.author, { type: 'comment', actor: req.user._id, post: post._id, text: text.slice(0, 80) });
+    if (parentAuthor && String(parentAuthor) !== String(post.author)) await notify(parentAuthor, { type: 'comment', actor: req.user._id, post: post._id, text: text.slice(0, 80) });
     await comment.populate('author', 'username displayName avatarUrl isVerified');
     res.status(201).json({ comment, commentsCount: post.commentsCount });
   } catch (err) { next(err); }

@@ -24,6 +24,35 @@
     return Math.round(b / 1024) + ' KB';
   };
 
+  const mbFmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+  function mbInitPlayer(video) {
+    const root = document.getElementById('mbp'); if (!root) return;
+    const $r = sel => root.querySelector(sel), seek = $r('#mbpSeek'), prog = $r('.mbp-prog'), buf = $r('.mbp-buf'), cur = $r('#mbpCur'), dur = $r('#mbpDur'), spin = $r('#mbpSpin'), setBtn = $r('#mbpSet');
+    let hideT = 0, scrubbing = false;
+    const toggle = () => { if (video.paused) video.play().catch(() => {}); else video.pause(); };
+    const menuOpen = () => root.classList.contains('menu-open');
+    const poke = () => { root.classList.add('ui'); clearTimeout(hideT); if (!video.paused && !menuOpen()) hideT = setTimeout(() => root.classList.remove('ui'), 2800); };
+    const paint = () => { const d = video.duration || 0, t = scrubbing ? seek.value / 1000 * d : video.currentTime; const pct = d ? Math.min(100, t / d * 100) : 0; prog.style.width = pct + '%'; if (!scrubbing) seek.value = d ? Math.round(t / d * 1000) : 0; cur.textContent = mbFmtT(t); };
+    const setMenu = open => { root.classList.toggle('menu-open', open); setBtn.setAttribute('aria-expanded', open); poke(); };
+    ['#mbpPlay', '#mbpBig'].forEach(id => $r(id).onclick = e => { e.stopPropagation(); toggle(); poke(); });
+    $r('#mbpBack').onclick = e => { e.stopPropagation(); video.currentTime = Math.max(0, video.currentTime - 10); poke(); };
+    $r('#mbpFwd').onclick = e => { e.stopPropagation(); video.currentTime = Math.min(video.duration || 1e9, video.currentTime + 10); poke(); };
+    $r('#mbpMute').onclick = e => { e.stopPropagation(); video.muted = !video.muted; root.classList.toggle('muted', video.muted); poke(); };
+    setBtn.onclick = e => { e.stopPropagation(); setMenu(!menuOpen()); }; $r('#mbpX').onclick = e => { e.stopPropagation(); setMenu(false); };
+    $r('#mbpFs').onclick = e => { e.stopPropagation(); if (document.fullscreenElement) document.exitFullscreen?.(); else if (root.requestFullscreen) root.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); else video.webkitEnterFullscreen?.(); };
+    document.addEventListener('fullscreenchange', () => root.classList.toggle('fs', document.fullscreenElement === root));
+    $r('#mbpTap').onclick = () => { if (menuOpen()) return setMenu(false); if (root.classList.contains('ui') && !video.paused) toggle(); else { if (video.paused) toggle(); poke(); } };
+    root.addEventListener('mousemove', poke); root.addEventListener('focusin', poke);
+    seek.addEventListener('input', () => { scrubbing = true; clearTimeout(hideT); paint(); });
+    seek.addEventListener('change', () => { if (video.duration) video.currentTime = seek.value / 1000 * video.duration; scrubbing = false; poke(); });
+    video.addEventListener('timeupdate', paint); video.addEventListener('durationchange', () => { dur.textContent = mbFmtT(video.duration); paint(); }); video.addEventListener('loadedmetadata', () => { dur.textContent = mbFmtT(video.duration); });
+    video.addEventListener('progress', () => { try { const b = video.buffered; if (b.length && video.duration) buf.style.width = Math.min(100, b.end(b.length - 1) / video.duration * 100) + '%'; } catch (_) {} });
+    video.addEventListener('play', () => { root.classList.add('playing'); poke(); }); video.addEventListener('pause', () => { root.classList.remove('playing'); root.classList.add('ui'); clearTimeout(hideT); });
+    video.addEventListener('ended', () => { root.classList.remove('playing'); root.classList.add('ui'); });
+    ['waiting', 'seeking', 'loadstart'].forEach(ev => video.addEventListener(ev, () => { spin.hidden = false; })); ['playing', 'canplay', 'seeked', 'error'].forEach(ev => video.addEventListener(ev, () => { spin.hidden = true; }));
+    root.addEventListener('keydown', e => { if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT' && e.target !== seek) return; const k = e.key; if (k === ' ' || k === 'k') { e.preventDefault(); toggle(); } else if (k === 'ArrowLeft') { video.currentTime -= 5; } else if (k === 'ArrowRight') { video.currentTime += 5; } else if (k === 'm') { $r('#mbpMute').click(); } else if (k === 'f') { $r('#mbpFs').click(); } else if (k === 'Escape' && menuOpen()) setMenu(false); poke(); });
+    document.addEventListener('click', e => { if (menuOpen() && !root.contains(e.target)) setMenu(false); });
+  }
   const starsHtml = r => { const v = Math.max(0, Math.min(5, Math.round((Number(r) || 0) / 2))); return '<span class="mb-stars">' + '★'.repeat(v) + '<i>' + '★'.repeat(5 - v) + '</i></span>'; };
   const fmtDur = sec => {
     const s = Math.max(0, Math.floor(Number(sec || 0)));
@@ -402,8 +431,28 @@
 
           body.innerHTML = `
             <div class="mb-player-box">
-              <video id="mbVideo" class="mb-video" controls playsinline preload="metadata" poster="${esc(m.bannerUrl || m.coverUrl)}"></video>
-              <div class="mb-player-controls">
+              <div class="mbp ui" id="mbp" tabindex="0" aria-label="Video player">
+              <video id="mbVideo" class="mb-video" playsinline preload="metadata" poster="${esc(m.bannerUrl || m.coverUrl)}"></video>
+              <div class="mbp-tap" id="mbpTap"></div>
+              <div class="mbp-spin" id="mbpSpin" hidden></div>
+              <div class="mbp-center mbp-ui">
+                <button type="button" class="mbp-skip" id="mbpBack" aria-label="Back 10 seconds">${ico('rotate-ccw')}<small>10</small></button>
+                <button type="button" class="mbp-big" id="mbpBig" aria-label="Play or pause"><span class="i-play">${ico('play')}</span><span class="i-pause">${ico('pause')}</span></button>
+                <button type="button" class="mbp-skip" id="mbpFwd" aria-label="Forward 10 seconds">${ico('rotate-cw')}<small>10</small></button>
+              </div>
+              <div class="mbp-bar mbp-ui">
+                <div class="mbp-seek"><div class="mbp-buf"></div><div class="mbp-prog"></div><input type="range" id="mbpSeek" min="0" max="1000" step="1" value="0" aria-label="Seek"></div>
+                <div class="mbp-row">
+                  <button type="button" id="mbpPlay" aria-label="Play or pause"><span class="i-play">${ico('play')}</span><span class="i-pause">${ico('pause')}</span></button>
+                  <span class="mbp-time"><b id="mbpCur">0:00</b><i>/</i><span id="mbpDur">0:00</span></span>
+                  <span class="mbp-gap"></span>
+                  <button type="button" id="mbpMute" aria-label="Mute"><span class="i-vol">${ico('volume-2')}</span><span class="i-muted">${ico('volume-x')}</span></button>
+                  <button type="button" id="mbpSet" aria-label="Settings" aria-expanded="false">${ico('sliders-horizontal')}</button>
+                  <button type="button" id="mbpFs" aria-label="Fullscreen"><span class="i-fs">${ico('maximize')}</span><span class="i-exit">${ico('minimize')}</span></button>
+                </div>
+              </div>
+              <div class="mb-player-controls mbp-menu" id="mbpMenu">
+                <button type="button" class="mbp-x" id="mbpX" aria-label="Close settings">${ico('x')}</button>
                 <div class="mb-ctrl-group">
                   <span class="mb-ctrl-lbl">Quality</span>
                   <div class="mb-q-pills" id="mbQuals">
@@ -425,6 +474,7 @@
                     <option value="2">2.0x</option>
                   </select>
                 </div>
+              </div>
               </div>
             </div>
 
@@ -490,7 +540,7 @@
             ` : ''}
           `;
 
-          const video = $('#mbVideo');
+          const video = $('#mbVideo'); mbInitPlayer(video);
           const loadStream = async (streamObj, preserveTime = false) => {
             if (!streamObj || !streamObj.url) {
               return notify(streamObj?.vipLocked ? 'Sign in with Premium/Verified to unlock 1080P' : 'No stream URL available');
