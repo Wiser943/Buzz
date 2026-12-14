@@ -29,7 +29,8 @@ function reportSheet(type, username, postId) {
   $('#rpGo').onclick = async () => { try { await api('/api/safety/reports', 'POST', { targetType: type, username, postId, reason: $('#rpReason').value.trim() }); closeSheets(); notify('Report sent. Thank you.'); } catch (e) { notify(e.message); } };
 }
 async function blockUser(username) {
-  if (!needLogin() || !confirm(`Block @${username}? They won't be able to message you and their posts will be hidden.`)) return;
+  if (!needLogin()) return;
+  if (!await bzConfirm("They won't be able to message you and their posts will be hidden.", { title: `Block @${username}?`, okText: 'Block', danger: true })) return;
   try { await api('/api/safety/block/' + encodeURIComponent(username), 'POST'); closeSheets(); notify('User blocked'); render('home'); } catch (e) { notify(e.message); }
 }
 document.addEventListener('click', e => {
@@ -68,7 +69,7 @@ async function ownPostSheet(id) {
   $('#opPin').onclick = async () => { try { const d = await api(`/api/posts/${id}/pin`, 'POST'); closeSheets(); notify(d.pinned ? 'Pinned to your profile' : 'Unpinned'); if (currentView === 'profile') render('profile'); } catch (e) { notify(e.message); } };
   $('#opTr').onclick = () => { if (!(post.text || '').trim()) return notify('This post has no description to translate'); closeSheets(); window.open('https://translate.google.com/?sl=auto&tl=en&op=translate&text=' + encodeURIComponent(post.text.slice(0, 1500)), '_blank', 'noopener'); };
   $('#opDel').onclick = async () => {
-    if (!confirm('Delete this post? This cannot be undone.')) return;
+    if (!await bzConfirm('This cannot be undone.', { title: 'Delete this post?', okText: 'Delete', danger: true })) return;
     try { await api('/api/posts/' + id, 'DELETE'); closeSheets(); notify('Post deleted'); if (currentView === 'post') return render('profile'); document.querySelectorAll(`[data-post="${id}"]`).forEach(x => x.closest('article')?.remove()); } catch (e) { notify(e.message); }
   };
 }

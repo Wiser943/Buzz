@@ -329,7 +329,7 @@
           const all = document.getElementById('bkAll'); if (all) all.onchange = () => { sels().forEach(x => x.checked = all.checked); sync(); };
           document.querySelectorAll('[data-bulk]').forEach(b => b.onclick = async () => {
             const ids = picked(), action = b.dataset.bulk;
-            if (action === 'delete' && !confirm('Delete ' + ids.length + ' app(s)? This cannot be undone.')) return;
+            if (action === 'delete' && !(await bzConfirm('This cannot be undone.', { title: 'Delete ' + ids.length + ' app(s)?', okText: 'Delete', danger: true }))) return;
             try { const r = await api('/api/apps/admin/bulk', 'POST', { ids, action }); notify(r.count + ' updated'); loaders.apps(); } catch (e) { notify(e.message); }
           });
         }
@@ -342,7 +342,7 @@
         });
         body.querySelectorAll('[data-del-app]').forEach(b => {
           b.onclick = async () => {
-            if (!confirm('Delete this modded app permanently?')) return;
+            if (!await bzConfirm('It will be removed permanently.', { title: 'Delete this modded app?', okText: 'Delete', danger: true })) return;
             try {
               await api('/api/apps/' + b.dataset.delApp, 'DELETE');
               notify('App deleted');
@@ -393,7 +393,7 @@
         document.getElementById('addMovieBtn').onclick = () => openMovieModal();
         body.querySelectorAll('[data-del-movie]').forEach(b => {
           b.onclick = async () => {
-            if (!confirm('Remove this movie?')) return;
+            if (!await bzConfirm('Viewers will no longer be able to watch it.', { title: 'Remove this movie?', okText: 'Remove', danger: true })) return;
             try {
               await api('/api/movies/' + encodeURIComponent(b.dataset.delMovie), 'DELETE');
               notify('Movie removed');
@@ -444,7 +444,7 @@
         document.getElementById('addLessonBtn').onclick = () => openLessonModal();
         body.querySelectorAll('[data-del-lesson]').forEach(b => {
           b.onclick = async () => {
-            if (!confirm('Delete this lesson?')) return;
+            if (!await bzConfirm('This cannot be undone.', { title: 'Delete this lesson?', okText: 'Delete', danger: true })) return;
             try {
               await api('/api/learn/' + encodeURIComponent(b.dataset.delLesson), 'DELETE');
               notify('Lesson deleted');
@@ -663,7 +663,7 @@
           body.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { type = b.dataset.type; draw(); });
           body.querySelectorAll('[data-status]').forEach(b => b.onclick = () => { status = b.dataset.status; draw(); });
           body.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => { try { await api('/api/admin/inbox/' + b.dataset.res, 'PATCH', { status: b.dataset.to }); draw(); } catch (e) { notify(e.message); } });
-          body.querySelectorAll('[data-delin]').forEach(b => b.onclick = async () => { if (!confirm('Delete this item?')) return; try { await api('/api/admin/inbox/' + b.dataset.delin, 'DELETE'); draw(); } catch (e) { notify(e.message); } });
+          body.querySelectorAll('[data-delin]').forEach(b => b.onclick = async () => { if (!await bzConfirm('This cannot be undone.', { title: 'Delete this item?', okText: 'Delete', danger: true })) return; try { await api('/api/admin/inbox/' + b.dataset.delin, 'DELETE'); draw(); } catch (e) { notify(e.message); } });
         } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; }
       }
       draw();
@@ -776,8 +776,8 @@
           } catch (e) { notify(e.message); }
         };
         body.querySelectorAll('[data-lineup]').forEach(b => b.onclick = async () => {
-          const h = prompt('Home line-up (separate players with commas or new lines):', b.dataset.lh); if (h === null) return;
-          const a = prompt('Away line-up:', b.dataset.la); if (a === null) return;
+          const h = await bzPrompt('Separate players with commas or new lines.', b.dataset.lh, { title: 'Home line-up' }); if (h === null) return;
+          const a = await bzPrompt('Separate players with commas or new lines.', b.dataset.la, { title: 'Away line-up' }); if (a === null) return;
           try { await api('/api/admin/matches/' + b.dataset.lineup, 'PATCH', { lineupHome: h, lineupAway: a }); notify('Line-ups saved'); loaders.matches(); } catch (e) { notify(e.message); }
         });
         body.querySelectorAll('[data-delm]').forEach(b => {

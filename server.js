@@ -71,7 +71,9 @@ app.use((err, _req, res, _next) => {
 app.get(['/admn', '/admn/*'], (req, res) => res.redirect(302, req.path.replace(/^\/admn/, '/admin')));
 app.get(['/admin', '/admin/*'], (_req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(__dirname, 'public', 'admin.html')); });
 app.get('/api/*', (_req, res) => res.status(404).json({ error: 'Not found.' }));
-app.get('*', (_req, res) => res.type('html').send(require('./services/shell').indexHtml()));
+// Anything that looks like a file (old image, wp-login.php, ...) is a real 404; the app shows its friendly 404 page.
+// App pages are client-side routes, so they keep a normal 200 and the app decides when a page does not exist.
+app.get('*', (req, res) => res.status(/\.[a-z0-9]{2,5}$/i.test(req.path) ? 404 : 200).type('html').send(require('./services/shell').indexHtml()));
 if (process.env.MONGODB_URI) {
   connectDatabase().then(async () => {
     const emails = (process.env.ADMIN_EMAILS || 'wiser943,wisdomwise419@gmail.com').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);

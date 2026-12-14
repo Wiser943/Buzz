@@ -31,9 +31,9 @@
   const E = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const go = [['apps', 'smartphone', 'Mod Apps'], ['movies', 'film', 'Movies'], ['learn', 'book-open', 'Learn'], ['labs', 'flask-conical', 'Labs'], ['games', 'gamepad-2', 'Games'], ['sports', 'trophy', 'Sports'], ['music', 'music', 'Music'], ['communities', 'users', 'Communities']];
   const links = [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/about', 'About'], ['/dmca', 'DMCA'], ['/contact', 'Contact']];
-  const LANGS = [['en', 'English'], ['pcm', 'Naijá Pidgin'], ['ha', 'Hausa'], ['yo', 'Yorùbá'], ['ig', 'Igbo']];
+  const LANGS = [['en', 'English'], ['pcm', 'Naijá Pidgin']];
   function openMore() {
-    const alerts = ['matches'].map(t => `<button class="more-alert" data-t="${t}"><span>${t === 'apps' ? 'New mod apps' : 'Match alerts (kickoff & results)'}</span><i class="more-sw ${window.buzzerPush.has(t) ? 'on' : ''}"></i></button>`).join('');
+    const alerts = [].map(t => `<button class="more-alert" data-t="${t}"><span>${t === 'apps' ? 'New mod apps' : 'Match alerts (kickoff & results)'}</span><i class="more-sw ${window.buzzerPush.has(t) ? 'on' : ''}"></i></button>`).join('');
     const saver = `<button class="more-alert" id="saverRow"><span>Data saver (smaller, lazy media)</span><i class="more-sw ${window.buzzerSaver.on() ? 'on' : ''}"></i></button>`;
     const lang = localStorage.getItem('buzzerLang') || 'en';
     sheet(`<h3 class="sh-title">More</h3><div class="more-grid">${go.map(([v, i, n]) => `<button class="more-item" data-go="${v}"><i data-lucide="${i}"></i><span>${n}</span></button>`).join('')}<button class="more-item" data-act="reels"><i data-lucide="clapperboard"></i><span>Reels</span></button><button class="more-item" data-act="leagues"><i data-lucide="swords"></i><span>Leagues</span></button><button class="more-item" data-act="invite"><i data-lucide="gift"></i><span>Invite &amp; earn</span></button></div><div class="more-sec">Alerts &amp; data</div>${alerts}${saver}<div class="more-sec">Language</div><div class="more-langs">${LANGS.map(([c, n]) => `<button class="more-lang ${c === lang ? 'on' : ''}" data-lang="${c}">${n}</button>`).join('')}</div><div class="more-links">${links.map(([h, n]) => `<a href="${h}">${n}</a>`).join('')}</div>`);
@@ -143,7 +143,7 @@
         ${d.board.map((u, i) => `<div class="rv-item" style="${u.me ? 'background:#0f1a15;border-radius:10px;padding:8px' : ''}"><div class="rv-head"><b style="width:22px">${i + 1}</b>${userAv(u, 'sm')}<b>${E(u.displayName || u.username)}</b><span style="margin-left:auto"><b>${u.points}</b> pts</span></div></div>`).join('')}
         <button class="more-alert" id="lgBack" style="width:100%;margin:6px 0 0"><span>‹ All leagues</span></button><button class="app-report-btn" id="lgLeave">Leave this league</button></div>`);
       l.querySelector('#lgBack').onclick = window.openLeagues;
-      l.querySelector('#lgLeave').onclick = async () => { if (!confirm('Leave this league?')) return; try { await api('/api/leagues/' + id + '/leave', 'DELETE'); window.openLeagues(); } catch (e) { notify(e.message); } };
+      l.querySelector('#lgLeave').onclick = async () => { if (!await bzConfirm('You can join again later.', { title: 'Leave this league?', okText: 'Leave', danger: true })) return; try { await api('/api/leagues/' + id + '/leave', 'DELETE'); window.openLeagues(); } catch (e) { notify(e.message); } };
     } catch (e) { notify(e.message); }
   }
 

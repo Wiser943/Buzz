@@ -212,15 +212,26 @@ screens.explore = {
 };
 
 screens.create = {
-  html() { return `<div class="sub-head"><button class="round bare" id="cClose">${ico('x')}</button><b>Create Post</b><button class="next" id="cNext">Post</button></div><div class="create-wrap"><div class="c-user">${userAv(meUser || { username: myName() }, 'md')}<b>${esc(myName())}</b></div><textarea id="cText" maxlength="5000" placeholder="What's on your mind?"></textarea><div id="cParts"></div><button class="thread-add" id="cAddPart" type="button">${ico('plus')}Add to thread</button><div class="c-grid" id="cGrid"></div><input type="file" id="cPick" multiple hidden><button class="outline-btn" id="cAdd">${ico('image-plus')}Choose photos or video</button><small class="muted" id="cHint">Photos: up to 4 · Video: Premium or Verified</small></div><div class="c-tabs"><button class="on" data-k="post">Post</button><button data-k="story">Story</button><button data-k="reel">Reel</button><button data-k="music">Music</button></div>`; },
+  html() { return `<div class="sub-head"><button class="round bare" id="cClose">${ico('x')}</button><b id="cTitle">Create Post</b><button class="next" id="cNext">Post</button></div><div class="create-wrap" id="cWrap" data-kind="post"><div class="c-user">${userAv(meUser || { username: myName() }, 'md')}<b>${esc(myName())}</b></div><textarea id="cText" maxlength="5000" placeholder="What's on your mind?"></textarea><div id="cParts"></div><button class="thread-add" id="cAddPart" type="button">${ico('plus')}Add to thread</button><div class="c-grid" id="cGrid"></div><input type="file" id="cPick" multiple hidden><button class="outline-btn" id="cAdd">${ico('image-plus')}<span id="cAddLbl">Choose photos or video</span></button><small class="muted" id="cHint">Photos: up to 4 · Video: Premium or Verified</small></div><div class="c-tabs"><button class="on" data-k="post">Post</button><button data-k="story">Story</button><button data-k="reel">Reel</button><button data-k="music">Music</button></div>`; },
   wire() {
-    let files = [], mode = window.__startMode || 'post'; window.__startMode = null; document.querySelectorAll('.c-tabs button').forEach(x => x.classList.toggle('on', x.dataset.k === mode)); const pick = $('#cPick');
+    const KINDS = {
+      post:   { title: 'New Post',   ph: "What's on your mind?",      add: 'Add photos or video',  acc: 'any', hint: 'Photos: up to 4 · Video: Premium or Verified', next: 'Post',  thread: true,  poll: true,  drop: false, tab: 'post' },
+      photo:  { title: 'New Photo',  ph: 'Write a caption…',          add: 'Add photos',           acc: 'img', hint: 'Up to 4 photos',                              next: 'Post',  thread: false, poll: false, drop: true,  tab: 'post' },
+      video:  { title: 'New Video',  ph: 'Describe your video…',      add: 'Add a video',          acc: 'vid', hint: 'One video · Premium or Verified',             next: 'Post',  thread: false, poll: false, drop: true,  tab: 'post' },
+      reel:   { title: 'New Reel',   ph: 'Write a caption…',          add: 'Add a video',          acc: 'vid', hint: 'One video · vertical works best',             next: 'Share', thread: false, poll: false, drop: true,  tab: 'reel' },
+      story:  { title: 'New Story',  ph: 'Add text (optional)',       add: 'Add a photo or video', acc: 'any', hint: 'Disappears after 24 hours',                   next: 'Share', thread: false, poll: false, drop: true,  tab: 'story' },
+      poll:   { title: 'New Poll',   ph: 'Ask a question…',           add: 'Add a photo',          acc: 'img', hint: 'Give people 2 to 4 options to vote on',       next: 'Post',  thread: false, poll: true,  drop: false, tab: 'post' },
+      thread: { title: 'New Thread', ph: 'Start your thread…',        add: 'Add photos or video',  acc: 'any', hint: 'Add up to 9 more posts to your thread',       next: 'Post',  thread: true,  poll: false, drop: false, tab: 'post' }
+    };
+    const ACCEPT = { img: 'image/jpeg,image/png,image/webp,image/gif', vid: 'video/mp4,video/webm,video/quicktime', any: 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime' };
+    let files = [], kind = window.__startKind || (window.__startMode === 'story' ? 'story' : window.__startMode === 'reel' ? 'reel' : 'post'); window.__startKind = window.__startMode = null; if (!KINDS[kind]) kind = 'post';
+    let mode = 'post'; const pick = $('#cPick');
     const paint = () => { $('#cGrid').innerHTML = files.map((f, i) => `<div class="c-tile">${f.type.startsWith('video/') ? `<video src="${URL.createObjectURL(f)}" muted></video>` : `<img src="${URL.createObjectURL(f)}" alt="">`}<button data-i="${i}">${ico('x')}</button></div>`).join(''); document.querySelectorAll('#cGrid button').forEach(b => b.onclick = () => { files.splice(+b.dataset.i, 1); paint(); }); refreshIcons(); };
-    const syncThreadBtn = () => { $('#cAddPart').style.display = mode === 'post' && document.querySelectorAll('.c-part').length < 9 ? '' : 'none'; };
+    const syncThreadBtn = () => { $('#cAddPart').style.display = KINDS[kind].thread && document.querySelectorAll('.c-part').length < 9 ? '' : 'none'; };
     $('#cAddPart').onclick = () => { const w = document.createElement('div'); w.className = 'c-part-wrap'; w.innerHTML = `<span class="tp-n">${document.querySelectorAll('.c-part').length + 2}</span><textarea class="c-part" maxlength="5000" placeholder="Continue your thread…"></textarea><button type="button" class="c-part-x" aria-label="Remove">${ico('x')}</button>`; $('#cParts').append(w); refreshIcons(); w.querySelector('textarea').focus(); w.querySelector('.c-part-x').onclick = () => { w.remove(); document.querySelectorAll('.c-part-wrap .tp-n').forEach((n, i) => n.textContent = i + 2); syncThreadBtn(); }; syncThreadBtn(); };
-    $('#cClose').onclick = back; $('#cAdd').onclick = () => { pick.accept = mode === 'reel' ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime'; pick.click(); };
+    $('#cClose').onclick = back; $('#cAdd').onclick = () => { pick.accept = ACCEPT[KINDS[kind].acc]; pick.click(); };
     pick.onchange = () => { const inc = [...pick.files], vid = inc.some(f => f.type.startsWith('video/')); if (vid && (inc.length > 1 || files.length)) notify('Choose one video at a time, without photos'); else if (!vid && files.some(f => f.type.startsWith('video/'))) notify('Remove the video before adding photos'); else files = [...files, ...inc].slice(0, 4); pick.value = ''; paint(); };
-    document.querySelectorAll('.c-tabs button').forEach(b => b.onclick = () => { if (b.dataset.k === 'music') return render('musicUpload'); mode = b.dataset.k; document.querySelectorAll('.c-tabs button').forEach(x => x.classList.toggle('on', x === b)); syncThreadBtn(); });
+    document.querySelectorAll('.c-tabs button').forEach(b => b.onclick = () => { if (b.dataset.k === 'music') return render('musicUpload'); kind = b.dataset.k; applyKind(); });
     $('#cNext').onclick = async () => {
       const text = $('#cText').value.trim(); if (!text && !files.length && !(window.__getPoll && window.__getPoll())) return notify('Write something, add a poll or attach media'); const btn = $('#cNext'); btn.disabled = true; btn.textContent = '…';
       try { const media = []; let mediaType = 'none'; for (const f of files) { const fd = new FormData(); fd.append('file', f); const r = await fetch('/api/uploads/post-media', { method: 'POST', headers: headers(false), body: fd }), d = await r.json(); if (!r.ok) throw new Error(d.error || 'Upload failed'); media.push(d.url); mediaType = d.mediaType; }
@@ -229,13 +240,26 @@ screens.create = {
         const parts = [...document.querySelectorAll('.c-part')].map(x => x.value.trim()).filter(Boolean); let failed = '';
         for (const [i, t] of parts.entries()) { try { await api('/api/posts', 'POST', { text: t, threadOf: d.post._id }); } catch (e) { failed = `Post ${i + 2} of your thread failed: ${e.message}`; break; } }
         notify(failed || (parts.length ? 'Thread published' : 'Published')); window.__postCommunity = window.__postSlug = null; render(slug ? 'community' : 'home', slug); }
-      catch (e) { notify(e.message); btn.disabled = false; btn.textContent = 'Post'; }
+      catch (e) { notify(e.message); btn.disabled = false; btn.textContent = KINDS[kind].next; }
     };
-    const sp = window.__startPick, st = window.__startThread, spoll = window.__startPoll; window.__startPick = window.__startThread = window.__startPoll = null;
+    /* every entry (Post, Photo, Video, Story, Reel, Thread, Poll) shapes the page differently */
+    const whenEl = (sel, cb, tries = 20) => { const el = $(sel); if (el) return cb(el); if (tries > 0) setTimeout(() => whenEl(sel, cb, tries - 1), 60); };
+    function applyKind() {
+      const c = KINDS[kind]; mode = kind === 'story' ? 'story' : kind === 'reel' ? 'reel' : 'post';
+      $('#cWrap').dataset.kind = kind; $('#cWrap').dataset.drop = c.drop ? '1' : ''; $('#cTitle').textContent = c.title; $('#cText').placeholder = c.ph; $('#cAddLbl').textContent = c.add; $('#cHint').textContent = c.hint; $('#cNext').textContent = c.next;
+      document.querySelectorAll('.c-tabs button').forEach(x => x.classList.toggle('on', x.dataset.k === c.tab));
+      if (!c.thread) { document.querySelectorAll('.c-part-wrap').forEach(w => w.remove()); }
+      if (!c.poll) whenEl('#pollBox', box => { if (!box.hidden) $('#pollToggle')?.click(); }, 3);
+      if (kind === 'story' && files.length > 1) { files = files.slice(0, 1); paint(); }
+      syncThreadBtn();
+    }
+    applyKind();
+    const startKind = kind;
     setTimeout(() => {
-      if (st) $('#cAddPart')?.click(); if (spoll) $('#pollToggle')?.click();
-      if (sp) { pick.accept = sp === 'photo' ? 'image/jpeg,image/png,image/webp,image/gif' : sp === 'video' ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime'; pick.click(); }
-      else if (!st && !spoll) $('#cText')?.focus();
+      if (startKind === 'thread') $('#cAddPart')?.click();
+      if (startKind === 'poll') whenEl('#pollToggle', () => { if ($('#pollBox')?.hidden) $('#pollToggle').click(); $('#cText')?.focus(); });
+      if (['photo', 'video', 'reel', 'story'].includes(startKind)) { pick.accept = ACCEPT[KINDS[startKind].acc]; pick.click(); }
+      else if (startKind === 'post') $('#cText')?.focus();
     }, 140);
     loadMe();
   }
@@ -362,7 +386,7 @@ function fromLocation() {
   const p = location.pathname.replace(/\/+$/, '') || '/'; popping = true;
   try {
     for (const [re, view, , parse] of DYN) { const m = p.match(re); if (m) return render(view, parse ? parse(m) : decodeURIComponent(m[1])); }
-    const v = Object.keys(ROUTES).find(k => ROUTES[k] === p); if (!v) history.replaceState({}, '', '/'); render(v || 'home');
+    const v = Object.keys(ROUTES).find(k => ROUTES[k] === p); render(v || 'notfound');   // unknown address: show the 404 page and keep the URL
   } finally { popping = false; }
 }
 addEventListener('popstate', fromLocation);

@@ -115,7 +115,7 @@ function openStories(gi) {
     if (closed) return; stop(); const grp = groups[g], s = grp.stories[i];
     el.innerHTML = `<div class="sv-bars">${grp.stories.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'run' : ''}"><b></b></i>`).join('')}</div><div class="sv-head">${userAv(grp.user, 'sm')}<b>${esc(grp.user.username)}</b><small>${ago(s.createdAt)}</small><span class="grow"></span>${grp.mine ? `<button class="sv-x" id="svDel" aria-label="Delete">${ico('trash-2')}</button>` : ''}<button class="sv-x" id="svClose" aria-label="Close">${ico('x')}</button></div><div class="sv-media">${s.mediaType === 'video' ? `<video src="${esc(s.mediaUrl)}" autoplay playsinline></video>` : `<img src="${esc(s.mediaUrl)}" alt="">`}</div>${s.text ? `<div class="sv-text">${esc(s.text)}</div>` : ''}${grp.mine ? `<div class="sv-views">${ico('eye')} ${s.views || 0}</div>` : ''}<div class="sv-tap l"></div><div class="sv-tap r"></div>`;
     refreshIcons(); qs('#svClose', el).onclick = close; qs('.sv-tap.l', el).onclick = prev; qs('.sv-tap.r', el).onclick = next;
-    const del = qs('#svDel', el); if (del) del.onclick = async () => { if (!confirm('Delete this story?')) return; try { await api('/api/stories/' + s._id, 'DELETE'); grp.stories.splice(i, 1); if (!grp.stories.length) { groups.splice(g, 1); return close(); } if (i >= grp.stories.length) i = grp.stories.length - 1; show(); } catch (e) { notify(e.message); } };
+    const del = qs('#svDel', el); if (del) del.onclick = async () => { if (!await bzConfirm('This cannot be undone.', { title: 'Delete this story?', okText: 'Delete', danger: true })) return; try { await api('/api/stories/' + s._id, 'DELETE'); grp.stories.splice(i, 1); if (!grp.stories.length) { groups.splice(g, 1); return close(); } if (i >= grp.stories.length) i = grp.stories.length - 1; show(); } catch (e) { notify(e.message); } };
     if (!grp.mine && !s.seen) { s.seen = true; api(`/api/stories/${s._id}/view`, 'POST').catch(() => {}); }
     const v = qs('video', el); if (v) v.onended = next; else timer = setTimeout(next, 5000);
     const bar = qs('.sv-bars .run b', el); if (bar && !v) { bar.style.transition = 'width 5s linear'; requestAnimationFrame(() => requestAnimationFrame(() => bar.style.width = '100%')); }
@@ -226,7 +226,7 @@ screens.track = {
     $('#trLike').onclick = async () => { if (!needLogin()) return; try { const d = await api(`/api/music/${t._id}/like`, 'POST'); $('#trLike').classList.toggle('liked', d.liked); $('#trLike span').textContent = d.likesCount; } catch (e) { notify(e.message); } };
     $('#trAdd').onclick = () => addToPlaylist(t._id).catch(e => notify(e.message));
     $('#trShare').onclick = () => { const u = location.origin + '/track/' + t._id; navigator.share ? navigator.share({ title: t.title, url: u }).catch(() => {}) : navigator.clipboard?.writeText(u).then(() => notify('Link copied')); };
-    $('#trDel')?.addEventListener('click', async () => { if (!confirm('Delete this track?')) return; try { await api('/api/music/' + t._id, 'DELETE'); if (Player.track?._id === t._id) Player.stop(); notify('Deleted'); render('music'); } catch (e) { notify(e.message); } });
+    $('#trDel')?.addEventListener('click', async () => { if (!await bzConfirm('This cannot be undone.', { title: 'Delete this track?', okText: 'Delete', danger: true })) return; try { await api('/api/music/' + t._id, 'DELETE'); if (Player.track?._id === t._id) Player.stop(); notify('Deleted'); render('music'); } catch (e) { notify(e.message); } });
     $('#trRep')?.addEventListener('click', () => reportTrackSheet(t)); Player.sync();
   }
 };
@@ -239,7 +239,7 @@ screens.playlist = {
     body.innerHTML = `<div class="tr-hero"><div class="cv-img ph">${ico('list-music')}</div><h2>${esc(p.name)}</h2><p class="muted">${p.tracks.length} tracks · by ${esc(p.owner.username)}</p><div class="tr-acts"><button class="pill" id="plPlay">${ico('play')}Play all</button>${mine ? `<button class="pill" id="plDel">${ico('trash-2')}Delete</button>` : ''}</div></div>${p.tracks.length ? p.tracks.map((t, i) => `<div class="pl-row">${trackRow(t, p.tracks, i)}${mine ? `<button class="round bare" data-rm="${t._id}" aria-label="Remove">${ico('x')}</button>` : ''}</div>`).join('') : empty('This playlist is empty.')}`;
     hydrate(body, p.tracks); wireTracks(body); refreshIcons(); Player.sync();
     $('#plPlay').onclick = () => p.tracks.length && Player.play(p.tracks[0], p.tracks);
-    $('#plDel')?.addEventListener('click', async () => { if (!confirm('Delete this playlist?')) return; try { await api('/api/music/playlists/' + id, 'DELETE'); render('music'); } catch (e) { notify(e.message); } });
+    $('#plDel')?.addEventListener('click', async () => { if (!await bzConfirm('The tracks themselves are kept.', { title: 'Delete this playlist?', okText: 'Delete', danger: true })) return; try { await api('/api/music/playlists/' + id, 'DELETE'); render('music'); } catch (e) { notify(e.message); } });
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { try { await api(`/api/music/playlists/${id}/tracks/${b.dataset.rm}`, 'DELETE'); render('playlist', id); } catch (e) { notify(e.message); } });
   }
 };

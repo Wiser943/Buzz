@@ -6,9 +6,7 @@
   const start = k => {
     closeSheets();
     if (k === 'music') return render('musicUpload');
-    window.__startMode = k === 'story' ? 'story' : k === 'reel' ? 'reel' : 'post';
-    window.__startPick = k === 'photo' ? 'photo' : k === 'video' || k === 'reel' ? 'video' : k === 'story' ? 'any' : null;
-    window.__startThread = k === 'thread'; window.__startPoll = k === 'poll';
+    window.__startKind = k;           // post | photo | video | story | reel | thread | poll
     render('create');
   };
   window.openCreateSheet = () => {
