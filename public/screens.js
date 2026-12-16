@@ -45,7 +45,7 @@ const PLANS = [
 ];
 function openPurchase(start = 0) {
   const planHtml = p => `<section class="plan ${p.c}"><h3>${p.n}</h3><p>${p.tag}</p><div class="price">From ${p.price}</div>${p.secs.map(([h, xs]) => `<h4>${h}</h4>${xs.map(x => `<div class="perk">${ico('check')}<span>${x}</span></div>`).join('')}`).join('')}</section>`;
-  sheet(`<div class="wordmark">Buzzer</div><div class="pur-av">${userAv(meUser || { username: myName() }, 'lg')}</div><b class="pur-name">Sports Verified ${ico('badge-check', 'vbadge')}</b><div class="plans" id="plans">${PLANS.map(planHtml).join('')}</div><div class="dots" id="dots">${PLANS.map(() => '<i></i>').join('')}</div><button class="purchase" id="purBtn">${ico('badge-check')}Purchase</button>`, 'tall');
+  sheet(`<div class="wordmark">Buzzer</div><div class="pur-av">${userAv(meUser || { username: myName() }, 'lg')}</div><b class="pur-name">${esc(myName())} ${ico('badge-check', 'vbadge')}</b><div class="plans" id="plans">${PLANS.map(planHtml).join('')}</div><div class="dots" id="dots">${PLANS.map(() => '<i></i>').join('')}</div><button class="purchase" id="purBtn">${ico('badge-check')}Purchase</button>`, 'tall');
   const pl = $('#plans'), dots = [...document.querySelectorAll('#dots i')], btn = $('#purBtn');
   const sync = () => { const i = Math.round(pl.scrollLeft / pl.clientWidth); dots.forEach((d, k) => d.classList.toggle('on', k === i)); btn.className = 'purchase ' + PLANS[i].c; };
   pl.onscroll = sync; pl.scrollLeft = start * pl.clientWidth; sync();
