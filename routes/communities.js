@@ -13,7 +13,9 @@ router.get('/', optionalAuth, async (req, res, next) => {
     let list;
     if (req.query.mine && req.user) { const ms = await Membership.find({ user: req.user._id }).select('community'); list = await Community.find({ _id: { $in: ms.map(m => m.community) } }).sort({ updatedAt: -1 }).limit(50); }
     else list = await Community.find(q).sort({ membersCount: -1, _id: -1 }).limit(50);
-    res.json({ communities: list });
+    const stats = await Post.aggregate([{ $match: { community: { $in: list.map(c => c._id) }, status: 'published', threadRoot: null } }, { $group: { _id: '$community', at: { $max: '$createdAt' }, n: { $sum: 1 } } }]);
+    const by = new Map(stats.map(s => [String(s._id), s]));
+    res.json({ communities: list.map(c => ({ ...c.toObject(), lastPostAt: by.get(String(c._id))?.at || null, postsCount: by.get(String(c._id))?.n || 0 })) });
   } catch (e) { next(e); }
 });
 router.post('/', auth, async (req, res, next) => {
@@ -32,13 +34,22 @@ router.post('/', auth, async (req, res, next) => {
 router.get('/:slug', optionalAuth, async (req, res, next) => {
   try {
     const c = await Community.findOne({ slug: String(req.params.slug).toLowerCase() }).populate('owner', 'username displayName'); if (!c) return res.status(404).json({ error: 'Community not found.' });
-    res.json({ community: c, isMember: req.user ? !!(await Membership.exists({ community: c._id, user: req.user._id })) : false });
+    const mem = req.user ? await Membership.findOne({ community: c._id, user: req.user._id }).select('role') : null;
+    res.json({ community: { ...c.toObject(), postsCount: await Post.countDocuments({ community: c._id, status: 'published', threadRoot: null }) }, isMember: !!mem, role: mem?.role || null });
   } catch (e) { next(e); }
 });
 router.get('/:slug/posts', async (req, res, next) => {
   try {
     const c = await Community.findOne({ slug: String(req.params.slug).toLowerCase() }); if (!c) return res.status(404).json({ error: 'Community not found.' });
-    res.json({ posts: await Post.find({ community: c._id, status: 'published', threadRoot: null }).sort({ _id: -1 }).limit(30).populate('author', 'username displayName avatarUrl isVerified') });
+    const filter = { community: c._id, status: 'published', threadRoot: null }; if (req.query.q) filter.text = new RegExp(esc(String(req.query.q).slice(0, 60)), 'i');
+    res.json({ posts: await Post.find(filter).sort({ _id: -1 }).limit(30).populate('author', 'username displayName avatarUrl isVerified') });
+  } catch (e) { next(e); }
+});
+router.get('/:slug/members', async (req, res, next) => {
+  try {
+    const c = await Community.findOne({ slug: String(req.params.slug).toLowerCase() }); if (!c) return res.status(404).json({ error: 'Community not found.' });
+    const ms = await Membership.find({ community: c._id }).sort({ role: -1, createdAt: 1 }).limit(100).populate('user', 'username displayName avatarUrl isVerified');
+    res.json({ members: ms.filter(m => m.user).map(m => ({ user: m.user, role: m.role, joinedAt: m.createdAt })), total: c.membersCount });
   } catch (e) { next(e); }
 });
 router.post('/:slug/join', auth, async (req, res, next) => {

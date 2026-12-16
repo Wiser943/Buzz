@@ -174,6 +174,46 @@ router.post('/appeals/:id', async (req, res, next) => {
     res.json({ ok: true });
   } catch (e) { next(e); }
 });
+
+// ---- Tasks (users earn karma by doing them) and Points phases: both are decided here, nothing is hard-coded ----
+const Task = require('../models/Task');
+const TaskClaim = require('../models/TaskClaim');
+const Phase = require('../models/Phase');
+const TASK_TYPES = ['post', 'comment', 'follow', 'invite', 'profile', 'email', 'checkin', 'link'];
+const num = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d; };
+const dateOrNull = v => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d; };
+function cleanTask(b = {}) {
+  const t = { title: String(b.title || '').trim().slice(0, 80), description: String(b.description || '').trim().slice(0, 240), icon: String(b.icon || 'star').trim().replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'star',
+    type: TASK_TYPES.includes(b.type) ? b.type : '', target: num(b.target, 1, 1, 1000), reward: num(b.reward, 0, 0, 1000), period: ['once', 'daily', 'weekly'].includes(b.period) ? b.period : 'once',
+    url: String(b.url || '').trim().slice(0, 400), minSeconds: num(b.minSeconds, 8, 3, 120), active: b.active !== false && b.active !== 'false', order: num(b.order, 0, -1000, 1000),
+    startsAt: dateOrNull(b.startsAt), endsAt: dateOrNull(b.endsAt), maxClaims: num(b.maxClaims, 0, 0, 1000000) };
+  if (!t.title) throw Object.assign(new Error('Give the task a title.'), { status: 400 });
+  if (!t.type) throw Object.assign(new Error('Pick what the user has to do.'), { status: 400 });
+  if (t.reward < 1) throw Object.assign(new Error('The reward must be at least 1 karma.'), { status: 400 });
+  if (t.type === 'link' && !/^https:\/\//i.test(t.url)) throw Object.assign(new Error('Link tasks need a full https:// link.'), { status: 400 });
+  if (t.type !== 'link') t.url = '';
+  return t;
+}
+const sendErr = (res, e, next) => (e.status ? res.status(e.status).json({ error: e.message }) : next(e));
+router.get('/tasks', allow('admin'), async (_req, res, next) => { try { res.json({ tasks: await Task.find().sort({ order: 1, _id: 1 }).lean() }); } catch (e) { next(e); } });
+router.post('/tasks', allow('admin'), async (req, res, next) => { try { res.status(201).json({ task: await Task.create(cleanTask(req.body)) }); } catch (e) { sendErr(res, e, next); } });
+router.patch('/tasks/:id', allow('admin'), async (req, res, next) => {
+  try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid id.' }); const t = await Task.findByIdAndUpdate(req.params.id, { $set: cleanTask(req.body) }, { new: true }); if (!t) return res.status(404).json({ error: 'Task not found.' }); res.json({ task: t }); } catch (e) { sendErr(res, e, next); }
+});
+router.delete('/tasks/:id', allow('admin'), async (req, res, next) => {
+  try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid id.' }); await Task.deleteOne({ _id: req.params.id }); await TaskClaim.deleteMany({ task: req.params.id }); res.json({ ok: true }); } catch (e) { next(e); }
+});
+function cleanPhase(b = {}) {
+  const p = { title: String(b.title || '').trim().slice(0, 80), body: String(b.body || '').trim().slice(0, 300), date: dateOrNull(b.date), status: ['current', 'next', 'done'].includes(b.status) ? b.status : 'next', order: num(b.order, 0, -1000, 1000) };
+  if (!p.title) throw Object.assign(new Error('Give the phase a title.'), { status: 400 });
+  return p;
+}
+router.get('/phases', allow('admin'), async (_req, res, next) => { try { res.json({ phases: await Phase.find().sort({ order: 1, date: 1, _id: 1 }).lean() }); } catch (e) { next(e); } });
+router.post('/phases', allow('admin'), async (req, res, next) => { try { res.status(201).json({ phase: await Phase.create(cleanPhase(req.body)) }); } catch (e) { sendErr(res, e, next); } });
+router.patch('/phases/:id', allow('admin'), async (req, res, next) => {
+  try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid id.' }); const p = await Phase.findByIdAndUpdate(req.params.id, { $set: cleanPhase(req.body) }, { new: true }); if (!p) return res.status(404).json({ error: 'Phase not found.' }); res.json({ phase: p }); } catch (e) { sendErr(res, e, next); }
+});
+router.delete('/phases/:id', allow('admin'), async (req, res, next) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid id.' }); await Phase.deleteOne({ _id: req.params.id }); res.json({ ok: true }); } catch (e) { next(e); } });
 router.get('/audit', allow('admin'), async (_req, res, next) => {
   try { res.json({ logs: await AuditLog.find().sort({ _id: -1 }).limit(100).populate('actor', 'username role') }); } catch (e) { next(e); }
 });

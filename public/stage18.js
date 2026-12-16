@@ -11,9 +11,9 @@ const myId = async () => localStorage.getItem('buzzerId') || (await loadMe())?.u
 
 /* ---------- inbox ---------- */
 S.messages = {
-  html() { return `<div class="sub-head"><button class="round bare" id="back" aria-label="Back">${ico('arrow-left')}</button><b>Inbox</b><button class="round bare ring" id="newChat" aria-label="New chat">${ico('plus')}</button></div><div class="ib-search">${ico('search')}<input id="ibQ" placeholder="Search" autocomplete="off"></div><div class="ib-chips" id="ibChips"><button data-f="all" class="on">All</button><button data-f="unread">Unread</button><button data-f="groups">Groups</button></div><button class="ai-card" id="aiCard"><span class="ai-logo">B</span><span class="ai-t"><b>AI Assistant</b><small>Let’s Talk</small></span>${ico('arrow-right')}</button><div id="mList"><div class="feed-loading">Loading…</div></div>`; },
+  html() { return `<div class="sub-head"><button class="round bare" id="back" aria-label="Back">${ico('arrow-left')}</button><b>Inbox</b><button class="round bare ring" id="newChat" aria-label="New chat">${ico('plus')}</button></div><div class="ib-search">${ico('search')}<input id="ibQ" placeholder="Search" autocomplete="off"></div><div class="ib-chips" id="ibChips"><button data-f="all" class="on">All</button><button data-f="unread">Unread</button><button data-f="groups">Groups</button></div><button class="ai-card" id="aiCard" hidden><span class="ai-logo">B</span><span class="ai-t"><b>AI Assistant</b><small>Let’s Talk</small></span>${ico('arrow-right')}</button><div id="mList"><div class="feed-loading">Loading…</div></div>`; },
   async wire() {
-    $('#back').onclick = back; $('#newChat').onclick = () => render('newChat'); $('#aiCard').onclick = () => render('assistant');
+    $('#back').onclick = back; $('#newChat').onclick = () => render('newChat'); $('#aiCard').onclick = () => render('assistant'); api('/api/ai/status').then(st => { if (st.enabled) $('#aiCard').hidden = false; }).catch(() => {});
     let all = [], f = 'all', q = '';
     const draw = () => {
       const list = $('#mList'); if (!list) return;

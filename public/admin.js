@@ -147,6 +147,8 @@
           <button class="adm-nav" data-tab="ads">${ico('megaphone')} Ads</button>
           <button class="adm-nav" data-tab="opps">${ico('target')} Opportunities</button>
           <button class="adm-nav" data-tab="matches">${ico('trophy')} Sports Matches</button>
+          <button class="adm-nav" data-tab="tasks">${ico('list-checks')} Tasks</button>
+          <button class="adm-nav" data-tab="phases">${ico('milestone')} Points Phases</button>
           <button class="adm-nav" data-tab="appeals">${ico('scale')} Appeals</button>
           <button class="adm-nav" data-tab="audit">${ico('scroll-text')} Audit Log</button>
 
@@ -209,6 +211,8 @@
     verify: 'Verification Requests',
     ads: 'Ad Approvals',
     opps: 'Opportunities Review',
+    tasks: 'Tasks: earn karma',
+    phases: 'Points Phases',
     inbox: 'Inbox: reports, requests & messages',
     growth: 'Growth & Analytics',
     settings: 'Setup & Security',
@@ -616,6 +620,108 @@
           };
         });
       } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; }
+    },
+
+    async tasks() {
+      const body = document.getElementById('admBody');
+      const TYPES = [['post', 'Make posts'], ['comment', 'Write comments'], ['follow', 'Follow people'], ['invite', 'Invite friends'], ['profile', 'Complete profile (photo + bio)'], ['email', 'Verify email'], ['checkin', 'Check-in streak (days)'], ['link', 'Open a link']];
+      const PERIOD = { once: 'One-time', daily: 'Daily', weekly: 'Weekly' };
+      let list = [], editing = null;
+      const dt = v => v ? new Date(new Date(v).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+      const draw = () => {
+        const t = editing || { type: 'post', period: 'daily', target: 1, reward: 5, icon: 'star', minSeconds: 8, active: true, order: 0, maxClaims: 0 };
+        body.innerHTML = `
+          <div class="adm-card"><h3>${ico('plus-circle')} ${editing ? 'Edit task' : 'New task'}</h3>
+            <p style="color:var(--muted);font-size:13px;margin:4px 0 14px">Users see active tasks on their Tasks page, do them, then claim the karma. Progress is checked on the server.</p>
+            <form id="tkForm">
+              <div class="adm-grid-2">
+                <div class="adm-field"><label>Title</label><input name="title" maxlength="80" required value="${esc(t.title || '')}" placeholder="e.g. Share your thoughts"></div>
+                <div class="adm-field"><label>Icon (lucide name)</label><input name="icon" maxlength="40" value="${esc(t.icon || 'star')}" placeholder="star, message-circle, user-plus…"></div>
+              </div>
+              <div class="adm-field"><label>Description</label><input name="description" maxlength="240" value="${esc(t.description || '')}" placeholder="Short instructions for the user"></div>
+              <div class="adm-grid-2">
+                <div class="adm-field"><label>What must the user do?</label><select name="type" id="tkType">${TYPES.map(([v, n]) => `<option value="${v}" ${t.type === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+                <div class="adm-field" id="tkTargetF"><label>How many times</label><input name="target" type="number" min="1" max="1000" value="${t.target || 1}"></div>
+              </div>
+              <div class="adm-grid-2">
+                <div class="adm-field"><label>Reward (karma)</label><input name="reward" type="number" min="1" max="1000" required value="${t.reward || 5}"></div>
+                <div class="adm-field"><label>How often can it be claimed?</label><select name="period">${Object.entries(PERIOD).map(([v, n]) => `<option value="${v}" ${t.period === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+              </div>
+              <div class="adm-grid-2" id="tkLinkF">
+                <div class="adm-field"><label>Link (https://)</label><input name="url" value="${esc(t.url || '')}" placeholder="https://…"></div>
+                <div class="adm-field"><label>Seconds before claim unlocks</label><input name="minSeconds" type="number" min="3" max="120" value="${t.minSeconds || 8}"></div>
+              </div>
+              <div class="adm-grid-2">
+                <div class="adm-field"><label>Starts (optional)</label><input name="startsAt" type="datetime-local" value="${dt(t.startsAt)}"></div>
+                <div class="adm-field"><label>Ends (optional)</label><input name="endsAt" type="datetime-local" value="${dt(t.endsAt)}"></div>
+              </div>
+              <div class="adm-grid-2">
+                <div class="adm-field"><label>Max total claims (0 = unlimited)</label><input name="maxClaims" type="number" min="0" value="${t.maxClaims || 0}"></div>
+                <div class="adm-field"><label>Order (lower shows first)</label><input name="order" type="number" value="${t.order || 0}"></div>
+              </div>
+              <label style="display:flex;gap:8px;align-items:center;margin:0 0 14px"><input type="checkbox" name="active" ${t.active !== false ? 'checked' : ''}> Active (visible to users)</label>
+              <div class="row-actions"><button class="btn-primary" type="submit">${editing ? 'Save changes' : 'Create task'}</button>${editing ? '<button class="btn-outline" type="button" id="tkCancel">Cancel</button>' : ''}</div>
+            </form></div>
+          <h3 style="margin:22px 0 10px">All tasks (${list.length})</h3>
+          ${list.length ? list.map(x => `<div class="adm-list-item"><div style="min-width:0"><b>${esc(x.title)}</b> <span class="pill">${esc(x.type)}${['profile', 'email', 'link'].includes(x.type) ? '' : ' ×' + x.target}</span> <span class="pill">${PERIOD[x.period]}</span> <span class="pill">+${x.reward} karma</span>${x.active ? '' : ' <span class="pill">hidden</span>'}<div style="font-size:12px;color:var(--muted);overflow-wrap:anywhere">${esc(x.description || '')} · ${x.claimsCount || 0} claimed${x.maxClaims ? ' of ' + x.maxClaims : ''}</div></div>
+            <div class="row-actions"><button class="btn-outline btn-sm" data-edit="${x._id}">Edit</button><button class="btn-danger btn-sm" data-del="${x._id}">Delete</button></div></div>`).join('') : '<div class="adm-empty">No tasks yet. Create the first one above.</div>'}`;
+        const sync = () => { const ty = $q('#tkType').value; $q('#tkTargetF').style.display = ['profile', 'email', 'link'].includes(ty) ? 'none' : ''; $q('#tkLinkF').style.display = ty === 'link' ? '' : 'none'; };
+        $q('#tkType').onchange = sync; sync();
+        $q('#tkCancel')?.addEventListener('click', () => { editing = null; draw(); });
+        $q('#tkForm').onsubmit = async ev => {
+          ev.preventDefault(); const f = new FormData(ev.target), b = Object.fromEntries(f.entries()); b.active = f.has('active');
+          try { await api('/api/admin/tasks' + (editing ? '/' + editing._id : ''), editing ? 'PATCH' : 'POST', b); notify(editing ? 'Task saved' : 'Task created'); editing = null; await load(); } catch (e) { notify(e.message); }
+        };
+        body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = list.find(x => x._id === b.dataset.edit); draw(); window.scrollTo(0, 0); });
+        body.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+          if (!await bzConfirm('Users keep the karma they already earned.', { title: 'Delete this task?', okText: 'Delete', danger: true })) return;
+          try { await api('/api/admin/tasks/' + b.dataset.del, 'DELETE'); notify('Deleted'); await load(); } catch (e) { notify(e.message); }
+        });
+        refreshIcons();
+      };
+      const $q = s => body.querySelector(s);
+      async function load() { try { list = (await api('/api/admin/tasks')).tasks; draw(); } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; } }
+      load();
+    },
+
+    async phases() {
+      const body = document.getElementById('admBody');
+      const STATUS = { current: 'Current phase', next: 'Coming next', done: 'Completed' };
+      let list = [], editing = null;
+      const $q = s => body.querySelector(s);
+      const d10 = v => v ? new Date(v).toISOString().slice(0, 10) : '';
+      const draw = () => {
+        const p = editing || { status: 'next', order: list.length };
+        body.innerHTML = `
+          <div class="adm-card"><h3>${ico('milestone')} ${editing ? 'Edit phase' : 'New phase'}</h3>
+            <p style="color:var(--muted);font-size:13px;margin:4px 0 14px">These appear on every user's Points tab. Mark one phase as <b>Current</b>; the others show under "Next phases". Nothing is fixed in the app.</p>
+            <form id="phForm">
+              <div class="adm-field"><label>Title</label><input name="title" maxlength="80" required value="${esc(p.title || '')}" placeholder="e.g. Phase 3: App-Crypto Wallet"></div>
+              <div class="adm-field"><label>Details</label><textarea name="body" maxlength="300" rows="3" placeholder="What happens in this phase?">${esc(p.body || '')}</textarea></div>
+              <div class="adm-grid-2">
+                <div class="adm-field"><label>Date (optional)</label><input name="date" type="date" value="${d10(p.date)}"></div>
+                <div class="adm-field"><label>Status</label><select name="status">${Object.entries(STATUS).map(([v, n]) => `<option value="${v}" ${p.status === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+              </div>
+              <div class="adm-field"><label>Order (lower shows first)</label><input name="order" type="number" value="${p.order || 0}"></div>
+              <div class="row-actions"><button class="btn-primary" type="submit">${editing ? 'Save changes' : 'Add phase'}</button>${editing ? '<button class="btn-outline" type="button" id="phCancel">Cancel</button>' : ''}</div>
+            </form></div>
+          <h3 style="margin:22px 0 10px">Phases (${list.length})</h3>
+          ${list.length ? list.map(x => `<div class="adm-list-item"><div style="min-width:0"><b>${esc(x.title)}</b> <span class="pill">${STATUS[x.status]}</span>${x.date ? ` <span class="pill">${d10(x.date)}</span>` : ''}<div style="font-size:12px;color:var(--muted);overflow-wrap:anywhere">${esc(x.body || '')}</div></div>
+            <div class="row-actions"><button class="btn-outline btn-sm" data-edit="${x._id}">Edit</button><button class="btn-danger btn-sm" data-del="${x._id}">Delete</button></div></div>`).join('') : '<div class="adm-empty">No phases yet. Users see nothing on the Points tab until you add one.</div>'}`;
+        $q('#phCancel')?.addEventListener('click', () => { editing = null; draw(); });
+        $q('#phForm').onsubmit = async ev => {
+          ev.preventDefault(); const b = Object.fromEntries(new FormData(ev.target).entries());
+          try { await api('/api/admin/phases' + (editing ? '/' + editing._id : ''), editing ? 'PATCH' : 'POST', b); notify(editing ? 'Phase saved' : 'Phase added'); editing = null; await load(); } catch (e) { notify(e.message); }
+        };
+        body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = list.find(x => x._id === b.dataset.edit); draw(); window.scrollTo(0, 0); });
+        body.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+          if (!await bzConfirm('It will disappear from every user\'s Points tab.', { title: 'Delete this phase?', okText: 'Delete', danger: true })) return;
+          try { await api('/api/admin/phases/' + b.dataset.del, 'DELETE'); notify('Deleted'); await load(); } catch (e) { notify(e.message); }
+        });
+        refreshIcons();
+      };
+      async function load() { try { list = (await api('/api/admin/phases')).phases; draw(); } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; } }
+      load();
     },
 
     async growth() {

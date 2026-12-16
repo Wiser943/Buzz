@@ -176,6 +176,22 @@ router.post('/:id/repost', auth, rateLimit({ max: 30, by: 'user' }), async (req,
     res.status(201).json({ reposted: true, repostsCount: orig.repostsCount + 1 });
   } catch (err) { next(err); }
 });
+router.delete('/:id/comments/:cid', auth, async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.cid)) return res.status(400).json({ error: 'Invalid id.' });
+    const post = await Post.findById(req.params.id);
+    if (!post) return res.status(404).json({ error: 'Post not found.' });
+    const c = await Comment.findOne({ _id: req.params.cid, post: post._id });
+    if (!c) return res.status(404).json({ error: 'Comment not found.' });
+    const me = String(req.user._id), allowed = String(c.author) === me || String(post.author) === me || ['admin', 'moderator'].includes(req.user.role);
+    if (!allowed) return res.status(403).json({ error: 'You cannot delete this comment.' });
+    const ids = [c._id]; let frontier = [c._id];                      // a comment takes its replies with it
+    while (frontier.length) { const kids = await Comment.find({ post: post._id, parent: { $in: frontier } }).select('_id'); frontier = kids.map(k => k._id); ids.push(...frontier); }
+    const done = await Comment.deleteMany({ _id: { $in: ids } });
+    post.commentsCount = Math.max(0, (post.commentsCount || 0) - done.deletedCount); await post.save();
+    res.json({ deleted: done.deletedCount, commentsCount: post.commentsCount });
+  } catch (err) { next(err); }
+});
 router.get('/:id/comments', optionalAuth, async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid post id.' });

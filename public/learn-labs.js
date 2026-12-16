@@ -1395,7 +1395,7 @@ print("Neuron Fires!" if activation > 0.5 else "Neuron Inactive.")
         <div class="stem-search-screen">
           <div class="stem-search-hero">
             <h1 class="nkwadaa-title">Search</h1>
-            <p class="nkwadaa-sub">Every word of the textbook, labs &amp; AI guides, offline</p>
+            <p class="nkwadaa-sub">People, posts, communities, labs, lessons and mod apps</p>
 
             <div class="nkwadaa-search-bar">
               <i data-lucide="search" class="nkwadaa-s-icon"></i>

@@ -39,7 +39,7 @@ function pfHero(u, own, withBack) {
   const chip = own ? `<button type="button" class="pf-chip pf-chip-btn" id="pfKarma" aria-label="Open karma and achievements">${ico(icon)}${role}${ico('chevron-right')}</button>` : `<span class="pf-chip">${ico(icon)}${role}</span>`;
   const bioBtn = bio || own ? `<button type="button" class="pf-bio-btn" id="pfBioBtn" aria-expanded="false" aria-controls="pfBio" aria-label="Show bio">${ico('chevron-down')}</button>` : '';
   const bioBox = bio || own ? `<div class="pf-bio" id="pfBio" hidden>${bio ? esc(bio) : 'No bio yet. <button type="button" class="pf-bio-add" id="pfBioAdd">Add one</button>'}</div>` : '';
-  return `<section class="pf-hero${withBack ? ' pf-full' : ''}${own ? ' pf-own' : ''}" id="pfHero"><div class="pf-photo">${photo}</div><button type="button" class="pf-wheel" id="pfSub" aria-label="Subscribe">${ico('sparkles')}</button>${withBack ? `<button type="button" class="pf-back" id="pfBack" aria-label="Back">${ico('arrow-left')}</button>` : ''}${own ? `<button type="button" class="pf-cam" id="addAv" aria-label="Change photo">${ico('camera')}</button>` : ''}<div class="pf-info">${chip}<h2>${esc(nm)}${vb(u)}</h2><p class="pf-handle"><span>@${esc(u.username || '')}</span>${bioBtn}</p>${bioBox}</div></section>`;
+  return `<section class="pf-hero${withBack ? ' pf-full' : ''}${own ? ' pf-own' : ''}" id="pfHero"><div class="pf-photo">${photo}</div><button type="button" class="pf-wheel" id="pfSub" aria-label="Profile card">${ico('sparkles')}</button>${withBack ? `<button type="button" class="pf-back" id="pfBack" aria-label="Back">${ico('arrow-left')}</button>` : ''}${own ? `<button type="button" class="pf-cam" id="addAv" aria-label="Change photo">${ico('camera')}</button>` : ''}<div class="pf-info">${chip}<h2>${esc(nm)}${vb(u)}</h2><p class="pf-handle"><span>@${esc(u.username || '')}</span>${bioBtn}</p>${bioBox}</div></section>`;
 }
 /* getCtx() is called when the button is tapped, so the detail view always shows fresh numbers */
 function pfBindHero(getCtx) {
@@ -63,7 +63,7 @@ function pfOpenDetail(c) {
   const nm = u.displayName || u.username || 'Buzzer member';
   const tag = u.bio ? (u.bio.length > 90 ? u.bio.slice(0, 87) + '…' : u.bio) : `Joined ${u.createdAt ? new Date(u.createdAt).getFullYear() : new Date().getFullYear()} · ${u.karma || 0} Karma`;
   const following = !own && c.isFollowing && c.isFollowing();
-  const l = document.createElement('div'); l.className = 'pf-detail'; l.id = 'pfDetail'; l.setAttribute('role', 'dialog'); l.setAttribute('aria-modal', 'true'); l.setAttribute('aria-label', nm + ' – subscriber page');
+  const l = document.createElement('div'); l.className = 'pf-detail'; l.id = 'pfDetail'; l.setAttribute('role', 'dialog'); l.setAttribute('aria-modal', 'true'); l.setAttribute('aria-label', nm + ' – profile card');
   l.innerHTML = `
   <div class="pf-d-head">
     <div class="pf-d-top"><button type="button" class="pf-round" id="pdMenu" aria-label="Menu">${ico('menu')}</button><button type="button" class="pf-round pf-lit" id="pdClose" aria-label="Close">${ico('x')}</button></div>
@@ -79,11 +79,6 @@ function pfOpenDetail(c) {
       <button type="button" class="pf-btn" id="pdMsg">${ico('message-circle')}Messages</button>
     </div>
   </div>
-  <div class="pf-bento">
-    <div class="pf-tile pf-pack"><div class="pf-mini-av">${userAv(u, 'sm')}</div><b>${esc(nm)}${vb(u)}</b><p>Behind-the-scenes posts, early takes and more. Only for subscribers.</p><button type="button" class="pf-buy" id="pdBuy">Buy ₦2,500</button></div>
-    <button type="button" class="pf-tile pf-vid" id="pdVid" aria-label="Exclusive video, 21 minutes 24 seconds"><span class="pf-play">${ico('play')}</span><span class="pf-dur">${ico('lock')}21:24</span></button>
-    <button type="button" class="pf-tile pf-wide" id="pdUnlock"><div><small>${ico('sparkles')}The best price</small><b>Unlock all exclusive content</b><span>${own ? 'Preview your subscriber page' : 'Upgrade to Silver'}</span></div><div class="pf-env">${ico('mail')}</div></button>
-  </div>
   ${pfDock(u, own)}`;
   document.body.append(l); document.body.classList.add('pf-open', 'no-scroll'); refreshIcons();
   document.addEventListener('keydown', pfKey);
@@ -91,9 +86,6 @@ function pfOpenDetail(c) {
   q('#pdClose').onclick = q('#pdRing').onclick = pfCloseDetail;
   q('#pdMenu').onclick = () => c.menu && c.menu();
   q('.pf-d-head').addEventListener('click', e => { if (!e.target.closest('button,a')) pfCloseDetail(); });   // tapping the card itself opens the full profile
-  const mock = () => notify('Purchases are in preview, nothing was charged');
-  q('#pdBuy').onclick = q('#pdVid').onclick = mock;
-  q('#pdUnlock').onclick = () => pfPlanSheet(u, own);
   q('#pdMsg').onclick = () => { if (!token()) return authOpen('login'); pfCloseDetail(); own ? render('messages') : render('chat', u.username); };
   q('#pdMain').onclick = async () => {
     if (own) { pfCloseDetail(); return render('profileEdit'); }
@@ -101,26 +93,8 @@ function pfOpenDetail(c) {
     b.innerHTML = `${ico(on ? 'user-check' : 'user-plus')}${on ? 'Following' : 'Follow'}`; refreshIcons();
     const fo = c.followers && c.followers(); if (fo != null) q('#pdFo').textContent = fmt(fo);
   };
+  l.addEventListener('click', e => { if (e.target === l) pfCloseDetail(); });   // tap the empty area to close
   pfWireDock(l, u); l.querySelector('[data-addsoc]')?.addEventListener('click', () => { pfCloseDetail(); render('profileEdit'); });
-}
-
-/* ---------- plan sheet (mock: nothing is charged) ---------- */
-function pfPlanSheet(u, own) {
-  const nm = u.displayName || u.username || 'Buzzer member';
-  const weekly = 1500, yearly = 39000, perWeek = Math.round(yearly / 52), save = Math.round((1 - perWeek / weekly) * 100), n = x => '₦' + x.toLocaleString('en-NG');
-  sheet(`<div class="pf-plan">
-    <div class="pf-plan-av">${userAv(u, 'lg')}</div><h3>${esc(nm)}${vb(u)}</h3><small class="pf-plan-lbl">Select your plan</small>
-    <label class="pf-opt on"><span class="pf-save">Save ${save}%</span><input type="radio" name="pfPlan" value="yearly" checked><span class="pf-dot"></span><b>Yearly</b><span class="pf-price"><b>${n(perWeek)} / week</b><small>just ${n(yearly)} / year</small></span></label>
-    <label class="pf-opt"><input type="radio" name="pfPlan" value="weekly"><span class="pf-dot"></span><b>Weekly</b><span class="pf-price"><b>${n(weekly)} / week</b></span></label>
-    <button type="button" class="pf-subscribe" id="pfGo">${own ? 'Preview only' : 'Subscribe'}</button>
-    <small class="pf-cancel">Cancel anytime</small>
-    <div class="pf-legal"><button type="button" id="pfTerms">Terms of use</button><i>|</i><button type="button" id="pfPriv">Privacy policy</button></div>
-  </div>`);
-  const root = document.querySelector('.pf-plan');
-  root.querySelectorAll('input[name=pfPlan]').forEach(r => r.onchange = () => root.querySelectorAll('.pf-opt').forEach(o => o.classList.toggle('on', o.querySelector('input').checked)));
-  root.querySelector('#pfGo').onclick = () => { closeSheets(); notify(own ? 'This is how fans will see your plans' : 'Subscriptions are in preview, nothing was charged'); };
-  root.querySelector('#pfTerms').onclick = () => { closeSheets(); pfCloseDetail(); render('terms'); };
-  root.querySelector('#pfPriv').onclick = () => { closeSheets(); pfCloseDetail(); render('privacy'); };
 }
 
 /* any navigation closes the detail view */

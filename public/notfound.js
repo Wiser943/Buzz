@@ -42,5 +42,6 @@
       $('#nfBack').onclick = () => (history.length > 1 && document.referrer.startsWith(location.origin) ? history.back() : render('home'));
     }
   };
+  window.showNotFound = () => { main.innerHTML = screens.notfound.html(); screens.notfound.wire(); refreshIcons(); window.scrollTo(0, 0); };
   if (typeof NOCACHE !== 'undefined') NOCACHE.add('notfound');
 })();

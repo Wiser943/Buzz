@@ -32,6 +32,8 @@ const rateLimit = require('./middleware/rateLimit');
 app.use('/', require('./routes/share'));
 app.use('/api/account', require('./routes/account'));
 app.use('/api/ai', require('./routes/ai'));
+app.use('/api/tasks', require('./routes/tasks'));
+app.use('/api/points', require('./routes/points'));
 app.use('/api/games', require('./routes/games'));
 app.post(['/api/auth/register', '/api/auth/forgot'], require('./services/turnstile').human);
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60000, max: 40, message: 'Too many attempts. Try again in a few minutes.' }), require('./routes/auth'));
