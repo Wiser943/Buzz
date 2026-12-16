@@ -23,6 +23,18 @@ app.get('/ads.txt', (_req, res) => {
   if (!c) return res.status(404).type('text/plain').send('ads.txt is not set up. Set ADSENSE_CLIENT in the environment.');
   res.type('text/plain').send(`google.com, ${c.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`);
 });
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  res.json([{
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.buzzer.sports",
+      "sha256_cert_fingerprints": [
+        "8C:35:A0:AA:A6:69:B8:5C:ED:FC:61:18:98:1D:25:29:2C:E7:1E:F9:A2:C0:D8:0D:BC:41:48:CB:18:EA:73:D9"
+      ]
+    }
+  }]);
+});
 app.use(express.static(path.join(__dirname, 'public'), { index: false, setHeaders: (res, file) => { if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); } }));
 app.get('/api/health', (_req, res) => {
   const mongoose = require('mongoose');
