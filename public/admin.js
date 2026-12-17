@@ -580,22 +580,33 @@
 
     async ads() {
       const body = document.getElementById('admBody');
+      const F = { ads: ['title', 'text', 'mediaUrl', 'ctaUrl', 'days'], arena: ['title', 'category', 'mediaUrl', 'body'] };
+      const L = { title: 'Title', text: 'Ad text', mediaUrl: 'Image link (https)', ctaUrl: 'Opens link (https)', days: 'Days to run (1-30)', category: 'Sport', body: 'Story' };
       try {
-        const { ads } = await api('/api/admin/ads');
-        body.innerHTML = ads.length ? ads.map(a => `
-          <div class="adm-list-item">
-            <div><b>${esc(a.title)}</b> · by @${esc(a.advertiser?.username)}<div style="font-size:12px;color:var(--muted)">${esc(a.text)}</div></div>
-            <div class="row-actions">
-              <button class="btn-primary btn-sm" data-ad="approve" data-id="${a._id}">Approve</button>
-              <button class="btn-danger btn-sm" data-ad="reject" data-id="${a._id}">Reject</button>
-            </div>
-          </div>
-        `).join('') : `<div class="adm-empty">No pending ads.</div>`;
-        body.querySelectorAll('[data-ad]').forEach(b => {
-          b.onclick = async () => {
-            try { await api('/api/admin/ads/' + b.dataset.id, 'POST', { decision: b.dataset.ad }); notify('Done'); loaders.ads(); }
-            catch (e) { notify(e.message); }
-          };
+        const data = {};
+        for (const k in F) data[k] = (await api('/api/manage/' + k)).items;
+        body.innerHTML = Object.keys(F).map(k => `<h3>${k === 'ads' ? 'Ads' : 'Arena TV'}</h3>
+          <form data-kind="${k}" style="display:grid;gap:8px;margin-bottom:12px"><input type="hidden" name="id">${F[k].map(f => f === 'body' ? `<textarea name="${f}" rows="5" placeholder="${L[f]}"></textarea>` : `<input name="${f}" placeholder="${L[f]}" ${f === 'title' || f === 'ctaUrl' ? 'required' : ''}>`).join('')}<button class="btn-primary btn-sm">Save</button></form>
+          ${data[k].map(a => `<div class="adm-list-item"><div><b>${esc(a.title)}</b><div style="font-size:12px;color:var(--muted)">${a.status === 'approved' && a.endsAt && new Date(a.endsAt) < new Date() ? 'ended' : esc(a.status)}${k === 'ads' ? ` · ${a.impressions} views · ${a.clicks} clicks` : ''}</div></div><div class="row-actions">${['edit', a.status === 'approved' ? 'pause' : 'approve', 'delete'].map(x => `<button class="btn-outline btn-sm" data-act="${x}" data-k="${k}" data-id="${a._id}">${x}</button>`).join('')}</div></div>`).join('')}`).join('');
+        const rv = (await api('/api/tasks/reviews')).items;
+        body.insertAdjacentHTML('afterbegin', `<h3>Task proofs to review (${rv.length})</h3>` + rv.map(x => `<div class="adm-list-item"><div><b>${esc(x.task?.title || '')}</b> · @${esc(x.user?.username || '')}<div>${esc(x.reason || '')}</div><img src="${esc(x.proof)}" alt="proof" style="max-width:220px"></div><div class="row-actions">${[1, 0].map(n => `<button class="btn-outline btn-sm" data-rv="${x._id}" data-ok="${n}">${n ? 'approve' : 'reject'}</button>`).join('')}</div></div>`).join(''));
+        body.querySelectorAll('[data-rv]').forEach(b => b.onclick = async () => { try { await api('/api/tasks/reviews/' + b.dataset.rv, 'POST', { ok: b.dataset.ok === '1' }); loaders.ads(); } catch (er) { notify(er.message); } });
+        const log = (await api('/api/manage/ailog')).items;
+        body.insertAdjacentHTML('beforeend', `<h3>AI decisions</h3>` + log.map(x => `<div class="adm-list-item"><div><b>${esc(x.kind)}: ${esc(x.verdict)}</b><div>${esc(x.reason || '')}</div></div>${x.post ? `<button class="btn-outline btn-sm" data-undo="${x.post}">restore post</button>` : ''}</div>`).join(''));
+        body.querySelectorAll('[data-undo]').forEach(b => b.onclick = async () => { try { await api('/api/manage/posts', 'POST', { id: b.dataset.undo, status: 'published' }); notify('Post restored'); } catch (er) { notify(er.message); } });
+        body.querySelectorAll('form').forEach(f => f.onsubmit = async e => {
+          e.preventDefault();
+          const v = Object.fromEntries([...new FormData(f)].filter(([n, x]) => x || n !== 'days'));
+          try { await api('/api/manage/' + f.dataset.kind, 'POST', v); notify('Saved'); loaders.ads(); } catch (er) { notify(er.message); }
+        });
+        body.querySelectorAll('[data-act]').forEach(btn => btn.onclick = async () => {
+          const { act, k, id } = btn.dataset, url = '/api/manage/' + k;
+          try {
+            if (act === 'edit') { const f = body.querySelector(`form[data-kind="${k}"]`), a = data[k].find(x => x._id === id); f.elements.id.value = id; F[k].forEach(n => f.elements[n].value = a[n] ?? ''); f.scrollIntoView(); return; }
+            if (act === 'delete') { if (!confirm('Delete this item?')) return; await api(url + '/' + id, 'DELETE'); }
+            else await api(url, 'POST', { id, status: act === 'pause' ? 'paused' : 'approved' });
+            loaders.ads();
+          } catch (er) { notify(er.message); }
         });
       } catch (e) { body.innerHTML = `<div class="adm-empty">${esc(e.message)}</div>`; }
     },

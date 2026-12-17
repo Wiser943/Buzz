@@ -71,7 +71,7 @@
             else (GO[t.type] || (() => {}))();
           } else {
             const b = document.querySelector(`[data-claim="${id}"]`); if (b) b.disabled = true;
-            const r = await api(`/api/tasks/${id}/claim`, 'POST'); notify(`+${r.reward} karma!`); if (typeof meUser !== 'undefined' && meUser) meUser.karma = r.karma; await load();
+            const r = await api(`/api/tasks/${id}/claim`, 'POST', t.type === 'link' ? { proof: await pickProof() } : undefined); if (r.pending) return notify(r.message); notify(`+${r.reward} karma!`); if (typeof meUser !== 'undefined' && meUser) meUser.karma = r.karma; await load();
           }
         } catch (e) { notify(e.message); await load(); }
       }
@@ -81,3 +81,17 @@
   ROUTES.tasks = '/tasks'; if (typeof PROTECTED !== 'undefined') PROTECTED.push('tasks');
   if (typeof NOCACHE !== 'undefined') NOCACHE.add('tasks');
 })();
+
+/* screenshot proof, shrunk so it stays under the upload limit */
+function pickProof() {
+  return new Promise(done => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
+    i.onchange = async () => {
+      const img = await createImageBitmap(i.files[0]), c = document.createElement('canvas');
+      let w = Math.min(800, img.width), url;
+      do { c.width = w; c.height = img.height * w / img.width; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); url = c.toDataURL('image/jpeg', .6); w *= .8; } while (url.length > 90000);
+      done(url);
+    };
+    i.click();
+  });
+}

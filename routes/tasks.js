@@ -6,7 +6,26 @@ const TaskClaim = require('../models/TaskClaim');
 const User = require('../models/User');
 const { periodKey, isLive, progressOf, targetOf } = require('../services/tasks');
 
+const { review, R } = require('../services/taskReview');
+const allow = require('../middleware/role');
 router.use(auth);
+
+async function award(userId, t, key) {
+  const claim = await TaskClaim.findOneAndUpdate({ user: userId, task: t._id, periodKey: key, status: { $ne: 'claimed' } }, { $set: { status: 'claimed', claimedAt: new Date(), reward: t.reward } }, { upsert: true, new: true });
+  const ok = await Task.updateOne(t.maxClaims > 0 ? { _id: t._id, claimsCount: { $lt: t.maxClaims } } : { _id: t._id }, { $inc: { claimsCount: 1 } });
+  if (!ok.modifiedCount) { await TaskClaim.deleteOne({ _id: claim._id }); throw Object.assign(new Error('All rewards for this task have been taken.'), { code: 'SOLD' }); }
+  return User.findByIdAndUpdate(userId, { $inc: { karma: t.reward } }, { new: true }).select('karma');
+}
+
+router.get('/reviews', allow('admin'), async (_q, res, next) => { try { res.json({ items: await R.find({ status: 'pending' }).populate('user', 'username').populate('task', 'title').limit(50) }); } catch (e) { next(e); } });
+router.post('/reviews/:id', allow('admin'), async (req, res) => {
+  try {
+    const x = await R.findOne({ _id: req.params.id, status: 'pending' });
+    if (!x) return res.status(404).json({ error: 'Already handled.' });
+    if (req.body.ok) await award(x.user, await Task.findById(x.task), x.periodKey);
+    x.status = req.body.ok ? 'approve' : 'reject'; x.proof = ''; await x.save(); res.json({ ok: true });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
 
 router.get('/', async (req, res, next) => {
   try {
@@ -47,14 +66,14 @@ router.post('/:id/claim', async (req, res, next) => {
     const key = periodKey(t.period), existing = await TaskClaim.findOne({ user: req.user._id, task: t._id, periodKey: key });
     if (existing?.status === 'claimed') return res.status(409).json({ error: 'You already claimed this one.' });
     if ((await progressOf(req.user, t, existing)) < targetOf(t)) return res.status(400).json({ error: t.type === 'link' ? 'Open the link and give it a few seconds first.' : 'Finish the task first.' });
-    let claim;
-    try { claim = await TaskClaim.findOneAndUpdate({ user: req.user._id, task: t._id, periodKey: key, status: { $ne: 'claimed' } }, { $set: { status: 'claimed', claimedAt: new Date(), reward: t.reward }, $setOnInsert: { startedAt: new Date() } }, { upsert: true, new: true }); }
-    catch (e) { if (e.code === 11000) return res.status(409).json({ error: 'You already claimed this one.' }); throw e; }
-    if (t.maxClaims > 0) {                                                  // shared cap: first come, first served
-      const ok = await Task.updateOne({ _id: t._id, claimsCount: { $lt: t.maxClaims } }, { $inc: { claimsCount: 1 } });
-      if (!ok.modifiedCount) { await TaskClaim.deleteOne({ _id: claim._id }); return res.status(410).json({ error: 'Sorry, all rewards for this task have been taken.' }); }
-    } else await Task.updateOne({ _id: t._id }, { $inc: { claimsCount: 1 } });
-    const u = await User.findByIdAndUpdate(req.user._id, { $inc: { karma: t.reward } }, { new: true }).select('karma');
+    if (t.type === 'link') {
+      const v = await review(req.user, t, key, req.body?.proof);
+      if (v.verdict === 'reject') return res.status(400).json({ error: v.reason });
+      if (v.verdict === 'unsure') return res.json({ pending: true, message: 'Sent to an admin to review.' });
+    }
+    let u;
+    try { u = await award(req.user._id, t, key); }
+    catch (e) { if (e.code === 11000) return res.status(409).json({ error: 'You already claimed this one.' }); if (e.code === 'SOLD') return res.status(410).json({ error: e.message }); throw e; }
     res.json({ ok: true, reward: t.reward, karma: u.karma });
   } catch (e) { next(e); }
 });
