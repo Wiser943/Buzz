@@ -38,11 +38,11 @@ $('#fab').onclick=()=>authed()?$('.bottom-nav [data-view=create]').click():authO
 let ads=[['Advertise where sport lives','Reach fans, athletes and clubs on Buzzer.']],tv=[];
 const h=v=>String(v||'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let i=0;
-function paint(){const b=$('.promo-slides');if(!b)return;const a=ads[i%ads.length];b.innerHTML=`<small>Sponsored</small>${a[2]?`<img src="${h(a[2])}" alt="" style="width:100%;border-radius:10px">`:''}<h3>${h(a[0])}</h3><p>${h(a[1])}</p>`;b.onclick=()=>a[3]?open(a[3],'_blank','noopener'):$('#resAds').click()}
+function paint(){const b=$('.promo-slides');if(!b)return;const a=ads[i%ads.length];b.innerHTML=`<small>Sponsored</small>${a[2]?`<img src="${h(a[2])}" alt="" style="width:100%;border-radius:10px">`:''}<h3>${h(a[0])}</h3><p>${h(a[1])}</p><button class="promo-cta" type="button">${h(a[4]||(a[3]?'Learn more':'Advertise with us'))}</button>`;b.onclick=()=>a[3]?open(a[3],'_blank','noopener'):$('#resAds').click()}
 function arena(){const r=$('.arena-row');if(!r||!tv.length||r.dataset.tv)return;r.dataset.tv=1;r.innerHTML=tv.map((t,n)=>`<div class="arena-card" data-tv="${n}"><div class="eyebrow">${h(t.category)}</div><strong>${h(t.title)}</strong></div>`).join('')}
 addEventListener('click',e=>{const c=e.target.closest('[data-tv]:not(.arena-row)');if(!c)return;e.stopPropagation();const t=tv[c.dataset.tv];fetch('/api/manage/view/'+t._id,{method:'POST'});
 document.body.insertAdjacentHTML('beforeend',`<div id="tvPage"><button aria-label="Back">←</button>${t.mediaUrl?`<img src="${h(t.mediaUrl)}" alt="">`:''}<article><small>👁 ${t.views+1} · ${h(t.category)}</small><h1>${h(t.title)}</h1><small>${Math.ceil((t.body||'').split(/\s+/).length/200)} minutes read · ${new Date(t.createdAt).toLocaleDateString()}</small><hr><p>${h(t.body)}</p></article></div>`);$('#tvPage button').onclick=()=>$('#tvPage').remove()},true);
-fetch('/api/manage/public').then(r=>r.json()).then(d=>{if(d.ads?.length)ads=d.ads.map(a=>[a.title,a.text,a.mediaUrl,a.ctaUrl]);tv=d.arena||[];paint();arena()}).catch(()=>{});
+fetch('/api/manage/public').then(r=>r.json()).then(d=>{if(d.ads?.length)ads=d.ads.map(a=>[a.title,a.text,a.mediaUrl,a.ctaUrl,a.ctaLabel]);tv=d.arena||[];paint();arena()}).catch(()=>{});
 function sync(){
  document.body.classList.toggle('guest',!authed());
  const r=$('#rightbar');
@@ -72,9 +72,6 @@ const $=s=>document.querySelector(s), embed=window!==top;
 document.head.insertAdjacentHTML('beforeend',`<style>
 html.embed :is(.topbar,.sidebar,.rightbar,.bottom-nav,#fab){display:none!important}
 html.embed #main{margin:0!important;padding:8px!important;width:100%!important;max-width:none!important}
-#dock{position:fixed;right:0;top:var(--tb,64px);bottom:0;width:400px;z-index:45;background:#000;border-left:1px solid #2f3336;display:flex;flex-direction:column}
-#dock button{align-self:flex-end;background:none;border:0;color:#fff;font-size:22px;padding:6px 14px}
-#dock iframe{flex:1;border:0;width:100%}
 .bub{touch-action:pan-y;white-space:pre-wrap;transition:transform .15s}
 .bub[data-r]:not([data-r=""])::after{content:attr(data-r);display:block;width:max-content;margin-top:4px;padding:1px 8px;border-radius:12px;background:#22272b}
 #rx{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:90;display:flex;gap:4px;padding:8px;border-radius:28px;background:#1c1f23;white-space:nowrap}
@@ -82,15 +79,7 @@ html.embed #main{margin:0!important;padding:8px!important;width:100%!important;m
 #rx button[data-a]{font-size:13px}
 </style>`);
 if(embed){document.documentElement.classList.add('embed')}
-else addEventListener('click',e=>{
- const b=e.target.closest('#bellTop,#msgBtn');
- if(!b||innerWidth<901||!localStorage.getItem('buzzerToken'))return;
- e.preventDefault();e.stopImmediatePropagation();
- const url=b.id==='bellTop'?'/notifications':'/messages', old=$('#dock'), same=old?.dataset.url===url;
- old?.remove();if(same)return;
- document.body.insertAdjacentHTML('beforeend',`<aside id="dock" data-url="${url}"><button aria-label="Close">×</button><iframe src="${url}" title="${url.slice(1)}"></iframe></aside>`);
- $('#dock button').onclick=()=>$('#dock').remove();
-},true);
+
 function menu(m){
  $('#rx')?.remove();
  document.body.insertAdjacentHTML('beforeend',`<div id="rx">${['❤️','😂','🔥','👏','👍','😮'].map(x=>`<button>${x}</button>`).join('')}<button data-a="reply">Reply</button><button data-a="copy">Copy</button></div>`);
