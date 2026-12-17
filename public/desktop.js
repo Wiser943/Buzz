@@ -38,3 +38,58 @@
     try { window.refreshIcons && refreshIcons(); } catch (_) { }
   }
 })();
+
+/* ===== Authenticated desktop extras: karma pill, Latest News (sidebar), Settings & more ===== */
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s), isDesk = () => matchMedia('(min-width:901px)').matches;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const authed = () => document.body.classList.contains('authed');
+
+  /* "Settings & more" lives in the More dropdown now that the grid icon is hidden on desktop */
+  const box = $('.nav-more-list');
+  if (box && !$('#navSettingsMore')) {
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'navSettingsMore'; b.className = 'nav-item';
+    b.innerHTML = '<i data-lucide="settings"></i><span>Settings &amp; more</span>';
+    b.onclick = () => { const m = $('#moreBtn'); m ? m.click() : (typeof render === 'function' && render('settings')); };
+    box.appendChild(b); try { refreshIcons(); } catch (_) { }
+  }
+
+  /* Latest News replaces "Trending now" in the desktop sidebar */
+  const old = $('#sideTrend') && $('#sideTrend').closest('.sidebar-section');
+  if (old && !$('#sideNews')) {
+    old.classList.add('trend-old');
+    const sec = document.createElement('div'); sec.className = 'sidebar-section news-new';
+    sec.innerHTML = '<div class="section-label" id="sideNewsHead">LATEST NEWS <span>⌃</span></div><div id="sideNews"><small class="muted">Loading…</small></div>';
+    old.parentNode.insertBefore(sec, old);
+    const body = sec.querySelector('#sideNews'); let closed = false;
+    sec.querySelector('#sideNewsHead').onclick = () => { closed = !closed; body.style.display = closed ? 'none' : ''; sec.classList.toggle('closed', closed); };
+    const COLORS = ['#f71948', '#f7b943', '#ff4f9a'];
+    const load = async () => {
+      try {
+        const d = await api('/api/news'), items = (d.items || []).slice(0, 3);
+        body.innerHTML = items.length ? items.map((n, i) => `<a class="side-news-i" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer"><small style="color:${COLORS[i % 3]}">${esc((n.source || 'News').toUpperCase())}</small><strong>${esc(n.title)}</strong></a>`).join('') : '<small class="muted">No headlines right now.</small>';
+      } catch (_) { body.innerHTML = '<small class="muted">News unavailable.</small>'; }
+    };
+    load(); setInterval(() => { if (document.visibilityState === 'visible') load(); }, 15 * 60e3);
+  }
+
+  /* karma balance pill next to the logo (signed-in, desktop) */
+  const bar = $('.topbar'), search = $('.top-search');
+  if (bar && search && !$('#karmaPill')) {
+    const p = document.createElement('button'); p.type = 'button'; p.id = 'karmaPill'; p.className = 'karma-pill'; p.hidden = true;
+    p.innerHTML = '<i data-lucide="zap"></i><b id="karmaVal">0</b><span>Karma</span>';
+    p.onclick = () => render('points'); bar.insertBefore(p, search);
+    let last = '';
+    const sync = async force => {
+      const t = typeof token === 'function' ? token() : '';
+      p.hidden = !t || !isDesk(); if (!t) { last = ''; return; }
+      if (t === last && !force) return; last = t;
+      try { const d = await api('/api/auth/me'); $('#karmaVal').textContent = Number(d.user && d.user.karma || 0).toLocaleString(); } catch (_) { }
+      try { refreshIcons(); } catch (_) { }
+    };
+    setInterval(() => sync(false), 1500); sync(true);
+    document.addEventListener('buzzer:resume', () => sync(true));
+    addEventListener('resize', () => { const t = typeof token === 'function' ? token() : ''; p.hidden = !t || !isDesk(); });
+  }
+})();
