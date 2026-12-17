@@ -92,7 +92,7 @@
   /* ----- daily check-in card on Home ----- */
   async function ensureCheckin() {
     const anchor = $q('.home-quick'); if (!anchor || !tok() || $q('#checkinCard')) return;
-    const card = document.createElement('div'); card.id = 'checkinCard'; card.className = 'checkin'; card.hidden = true; anchor.parentNode.insertBefore(card, anchor);
+    const card = document.createElement('div'); card.id = 'checkinCard'; card.className = 'checkin'; card.hidden = true; const row = anchor.closest('.home-row') || anchor; row.parentNode.insertBefore(card, row);
     try {
       let s = await api('/api/engage/status');
       const done = () => { card.classList.add('ci-out'); setTimeout(() => card.remove(), 450); };

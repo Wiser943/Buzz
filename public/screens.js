@@ -103,7 +103,8 @@ wireFeed = function (t) {
   t.querySelectorAll('.promo-btn').forEach(b => b.onclick = () => openPurchase(1));
 };
 let feedMode = 'all', feedCursor = null, feedObs = null, feedLoading = false;
-const feedTabsHtml = () => `<div class="feed-tabs" id="feedTabs"><button data-m="all" class="${feedMode === 'all' ? 'on' : ''}">For you</button><button data-m="following" class="${feedMode === 'following' ? 'on' : ''}">Following</button></div>`;
+// One pill: shows the current feed, tap to switch. data-m is the feed a tap switches to.
+const feedTabsHtml = () => { const on = feedMode === 'following', label = on ? 'Following' : 'For you'; return `<div class="feed-tabs" id="feedTabs"><button type="button" class="on" data-m="${on ? 'all' : 'following'}" aria-label="${label} feed. Tap to switch to ${on ? 'For you' : 'Following'}">${label}${ico('arrow-left-right')}</button></div>`; };
 const feedEmpty = () => feedMode === 'following' ? `<div class="feed-empty">Nothing here yet.<br>Follow people to see their posts in this tab.<br><button class="outline-btn" id="feedGoExplore" style="margin-top:12px">${ico('compass')}Find people to follow</button></div>` : '<div class="feed-empty">No posts yet. Be the first to share.</div>';
 async function feedMore(t) {
   if (feedLoading || !feedCursor) return; feedLoading = true; const mine = feedMode;
@@ -121,8 +122,13 @@ function feedSentinel(t) {
 views.home = views.home.replace('<div id="dynamicFeed"', '<div class="chip-row home-quick"><button class="chip" data-r="apps"><i data-lucide="smartphone"></i>Mod Apps</button><button class="chip" data-r="learn"><i data-lucide="book-open"></i>Learn</button><button class="chip" data-r="labs"><i data-lucide="flask-conical"></i>Labs</button><button class="chip" data-r="reels"><i data-lucide="clapperboard"></i>Reels</button><button class="chip" data-r="games"><i data-lucide="gamepad-2"></i>Games</button><button class="chip" data-r="sports"><i data-lucide="trophy"></i>Sports</button></div><div id="feedTabsHost"></div><div id="dynamicFeed"');
 loadFeed = async function () {
   const t = $('#dynamicFeed'); if (!t) return;
-  const host = $('#feedTabsHost'); if (host) { host.innerHTML = feedTabsHtml(); host.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.m === 'following' && !token()) return authOpen('login'); if (feedMode === b.dataset.m) return; feedMode = b.dataset.m; loadFeed(); }); }
   if (feedMode === 'following' && !token()) feedMode = 'all';
+  // polish.js moves the pill into the chip row, so redraw it wherever it now lives (never a second copy)
+  const host = $('#feedTabsHost'), old = $('#feedTabs');
+  if (old) old.outerHTML = feedTabsHtml(); else if (host) host.innerHTML = feedTabsHtml();
+  const sw = $('#feedTabs button');
+  if (sw) sw.onclick = () => { if (sw.dataset.m === 'following' && !token()) return authOpen('login'); feedMode = sw.dataset.m; loadFeed(); };
+  refreshIcons();
   feedObs?.disconnect(); feedCursor = null; feedLoading = false; const mode = feedMode;
   try {
     const d = await api(`/api/posts?limit=20${mode === 'following' ? '&feed=following' : ''}`); if (mode !== feedMode || !t.isConnected) return;

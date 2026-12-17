@@ -1148,7 +1148,8 @@ body[data-view=search] .main-content>*{max-width:940px}
 .app-meta-grid b small{display:inline;margin-left:3px;font-size:11px;text-transform:none;letter-spacing:0}
 
 /* ===== Glitch fixes (round 3) ===== */
-html,body{overflow-x:hidden}
+/* clip, not hidden: hidden turns body into a second scroll box and breaks one-finger vertical swipes */
+html,body{overflow-x:clip}
 .main-content>*{box-sizing:border-box;max-width:100%}
 @media(max-width:900px){
   /* buttons that were 100% wide plus side margins ran off the screen */
@@ -1588,7 +1589,7 @@ body.pf-open .toast{z-index:300}
 }
 
 /* ===== Feed post cards: photo on top with the author over it (screens.js cardBody v2) ===== */
-.feed-post.fp2{margin:12px var(--gutter,12px)!important;padding:10px 10px 12px!important;border:1px solid rgba(255,255,255,.09)!important;border-radius:28px!important;background:linear-gradient(180deg,#18191b,#0e0f10);box-shadow:0 10px 30px rgba(0,0,0,.4);overflow:hidden}
+.feed-post.fp2{margin:12px var(--gutter,12px)!important;padding:10px 10px 12px!important;border:1px solid rgba(255,255,255,.09)!important;border-radius:28px!important;background:rgba(24,25,27,.55);box-shadow:0 10px 30px rgba(0,0,0,.4);overflow:hidden}
 @media(min-width:701px){.feed-post.fp2{max-width:560px;margin-left:auto!important;margin-right:auto!important}}
 .fp2 .repost-by{padding:2px 8px 8px}
 .fp2 .fp-stage{position:relative;border-radius:22px;overflow:hidden;background:#0b0b0b}
@@ -1816,7 +1817,7 @@ body.pf-open .toast{z-index:300}
 .pt-duo>.pro-card button{width:100%;height:36px;border-radius:12px}
 
 /* ===== bottom nav: floating pill with a highlighted active tab ===== */
-.bottom-nav{left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;height:62px!important;padding:6px!important;gap:4px;border-radius:32px;background:#151516!important;border:1px solid rgba(255,255,255,.07)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+.bottom-nav{left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;height:62px!important;padding:6px!important;gap:4px;border-radius:32px;background:rgba(0,0,0,.55)!important;border:1px solid rgba(255,255,255,.07)!important;-webkit-backdrop-filter:var(--glass-blur)!important;backdrop-filter:var(--glass-blur)!important;box-shadow:0 10px 30px rgba(0,0,0,.55)}
 .bottom-nav .tab-item{flex:1;height:48px;border-radius:24px;color:#8c9094;transition:background .18s,color .18s}
 .bottom-nav .tab-item [data-lucide]{width:24px;height:24px;stroke-width:1.8}
 .bottom-nav .tab-item.active{background:#2b2c2e;color:#f4f5f6}
@@ -2171,8 +2172,6 @@ body[data-view=dashboard] #dBody{margin-left:0!important;margin-right:0!importan
 #ptPhases .pt-next{margin-left:0!important;margin-right:0!important}
 
 /* ===== Native-app feel (Android TWA): no pull-to-refresh, no selection/callouts/tap flashes ===== */
-/* root only: body is a scroll container too (html,body{overflow-x:hidden}), and 'none' on it would block vertical scroll chaining to the page */
-html { overscroll-behavior-y: none; }
 html, body { background: #000; }
 /* scrollable containers keep their scroll inside themselves instead of chaining to the page */
 .bz-sheet, .pf-detail, .mc-msgs { overscroll-behavior-y: contain; }   /* only full-screen vertical overlays; never horizontal rows, which would swallow vertical swipes */
@@ -2237,3 +2236,6 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
   .karma-pill b { font-weight: 800; }
   .karma-pill span { color: #9da5a2; }
 }
+
+.feed-tabs button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.feed-tabs button [data-lucide]{width:14px;height:14px}
