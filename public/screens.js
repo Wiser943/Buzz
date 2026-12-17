@@ -138,8 +138,6 @@ loadFeed = async function () {
   } catch (e) { t.innerHTML = `<div class="feed-empty">${esc(e.message || 'Feed unavailable.')}</div>`; }
 };
 loadProfileFeed = async function () { const t = $('#profileFeed'); if (!t) return; const ps = (await postsOf(myName())).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)); t.innerHTML = ps.length ? ps.map(feedCard).join('') : '<div class="feed-empty">No posts yet.</div>'; wireFeed(t); refreshIcons(); const c = $('#pillPosts'); if (c) c.textContent = 'Posts - ' + ps.length; const u = $('#stUp'); if (u) u.textContent = ps.length; };
-views.home = views.home.replace('<small>See all ›</small>', '<button class="arena-x" aria-label="Close Arena TV">×</button>');
-document.addEventListener('click', e => { if (e.target.closest('.arena-x')) { const h = e.target.closest('.block-heading'); h.nextElementSibling?.classList.contains('arena-row') && h.nextElementSibling.remove(); h.remove(); } });
 
 /* ---------- screens ---------- */
 const screens = {};

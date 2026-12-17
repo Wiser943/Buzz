@@ -39,7 +39,10 @@ let ads=[['Advertise where sport lives','Reach fans, athletes and clubs on Buzze
 const h=v=>String(v||'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let i=0;
 function paint(){const b=$('.promo-slides');if(!b)return;const a=ads[i%ads.length];b.innerHTML=`<small>Sponsored</small>${a[2]?`<img src="${h(a[2])}" alt="" style="width:100%;border-radius:10px">`:''}<h3>${h(a[0])}</h3><p>${h(a[1])}</p><button class="promo-cta" type="button">${h(a[4]||(a[3]?'Learn more':'Advertise with us'))}</button>`;b.onclick=()=>a[3]?open(a[3],'_blank','noopener'):$('#resAds').click()}
-function arena(){const r=$('.arena-row');if(!r||!tv.length||r.dataset.tv)return;r.dataset.tv=1;r.innerHTML=tv.map((t,n)=>`<div class="arena-card" data-tv="${n}"><div class="eyebrow">${h(t.category)}</div><strong>${h(t.title)}</strong></div>`).join('')}
+let tvClosed=false;
+// Arena TV exists on Home only while the admin has published items
+function arena(){const c=$('#postComposer');if(!c||tvClosed||!tv.length||$('#tvRow'))return;c.insertAdjacentHTML('afterend',`<div class="block-heading" id="tvHead">Arena TV <button class="arena-x" aria-label="Close Arena TV">×</button></div><div class="arena-row" id="tvRow">${tv.map((t,n)=>`<div class="arena-card" data-tv="${n}"><div class="eyebrow">${h(t.category)}</div><strong>${h(t.title)}</strong></div>`).join('')}</div>`)}
+addEventListener('click',e=>{if(e.target.closest('.arena-x')){tvClosed=true;$('#tvHead')?.remove();$('#tvRow')?.remove()}});
 addEventListener('click',e=>{const c=e.target.closest('[data-tv]:not(.arena-row)');if(!c)return;e.stopPropagation();const t=tv[c.dataset.tv];fetch('/api/manage/view/'+t._id,{method:'POST'});
 document.body.insertAdjacentHTML('beforeend',`<div id="tvPage"><button aria-label="Back">←</button>${t.mediaUrl?`<img src="${h(t.mediaUrl)}" alt="">`:''}<article><small>👁 ${t.views+1} · ${h(t.category)}</small><h1>${h(t.title)}</h1><small>${Math.ceil((t.body||'').split(/\s+/).length/200)} minutes read · ${new Date(t.createdAt).toLocaleDateString()}</small><hr><p>${h(t.body)}</p></article></div>`);$('#tvPage button').onclick=()=>$('#tvPage').remove()},true);
 fetch('/api/manage/public').then(r=>r.json()).then(d=>{if(d.ads?.length)ads=d.ads.map(a=>[a.title,a.text,a.mediaUrl,a.ctaUrl,a.ctaLabel]);tv=d.arena||[];paint();arena()}).catch(()=>{});

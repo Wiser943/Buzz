@@ -302,7 +302,7 @@ body.has-mini .main-content{padding-bottom:120px}
 .opp{background:#0b0b0b;border:1px solid #2f3336;border-radius:14px;padding:12px;margin:0 14px 10px;display:grid;gap:5px;cursor:pointer}.opp-top{display:flex;gap:6px}
 .tag{display:inline-block;background:#16181c;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:700;color:#cfd3d6}.tag.gold{background:#3b3010;color:var(--yellow)}
 .opp-detail{padding:0 14px}.opp-detail .opp{margin:0 0 12px}.opp-detail h2{margin:6px 0}
-.sponsored{padding:8px 0!important;background:#0b0b0b}.sp-head{padding:0 12px 6px;color:#71767b;font-size:11px;letter-spacing:1px;text-transform:uppercase}.sp-img{width:100%;max-height:300px;object-fit:cover}.sp-body{padding:8px 12px;display:grid;gap:6px}.sp-body p{margin:0;color:#cfd3d6;font-size:13px}.sp-cta{justify-self:start;background:#fff;color:#000;border-radius:18px;padding:8px 18px;font-weight:800}
+.sponsored{padding:8px 0!important;background:#0b0b0b}.sp-head{padding:0 12px 6px;color:#71767b;font-size:11px;letter-spacing:1px;text-transform:uppercase}.sp-img{display:block;width:100%;height:auto}.sp-body{padding:8px 12px;display:grid;gap:6px}.sp-body p{margin:0;color:#cfd3d6;font-size:13px}.sp-cta{justify-self:start;background:#fff;color:#000;border-radius:18px;padding:8px 18px;font-weight:800}
 .gads{padding:8px 12px!important;min-height:90px}
 .pay-box{padding:30px 14px;text-align:center}.pay-ok [data-lucide]{width:56px;height:56px;color:#18d978}.pay-ok h2{margin:10px 0 4px}
 .up-wrap select{margin-bottom:4px}.up-cover{display:flex;align-items:center;gap:12px;width:100%}.up-cover .cv-img{width:72px;height:72px}
@@ -2239,3 +2239,25 @@ input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-sele
 
 .feed-tabs button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .feed-tabs button [data-lucide]{width:14px;height:14px}
+
+/* ===== Post page: square photo, compact caption and comments ===== */
+body[data-view=post] .post-detail .post-media-grid img{aspect-ratio:1/1!important;width:100%!important;height:auto!important;max-height:none!important;object-fit:cover!important}
+body[data-view=post] .post-detail .post-text{font-size:14px!important;line-height:1.45!important;margin-bottom:8px!important}
+body[data-view=post] .cm2-sec{margin:10px -8px 0}
+body[data-view=post] .cm2-head{padding:10px 4px 4px}
+body[data-view=post] .cm2-head h3{font-size:15px}
+body[data-view=post] .cm2-head h3 small{font-size:11.5px}
+body[data-view=post] .cm2-chips{gap:6px}
+body[data-view=post] .cm2-chips button{height:27px;min-height:0;padding:0 10px;border-radius:8px;font-size:11.5px}
+body[data-view=post] #cmList{padding:0 4px}
+body[data-view=post] .cm2{--aw:28px;gap:8px;margin-top:12px}
+body[data-view=post] .cm2-kids>.cm2{--aw:22px;margin-top:10px}
+body[data-view=post] .cm2-who{font-size:11.5px}
+body[data-view=post] .cm2-top small{font-size:10.5px}
+body[data-view=post] .cm2-more{width:24px;height:22px;margin-right:0}
+body[data-view=post] .cm2-text{margin-top:1px;font-size:13px;line-height:1.4}
+body[data-view=post] .cm2-acts{gap:14px;margin-top:3px}
+body[data-view=post] .cm2-acts button{min-height:26px;gap:5px;font-size:11.5px}
+body[data-view=post] .cm2-acts [data-lucide]{width:15px;height:15px}
+body[data-view=post] .cm2-kids>.cm2::after{height:25px}
+body[data-view=post] .post-detail .media-wrap{margin:0 0 10px!important}
