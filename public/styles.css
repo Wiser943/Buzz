@@ -2171,7 +2171,9 @@ body[data-view=dashboard] #dBody{margin-left:0!important;margin-right:0!importan
 #ptPhases .pt-next{margin-left:0!important;margin-right:0!important}
 
 /* ===== Native-app feel (Android TWA): no pull-to-refresh, no selection/callouts/tap flashes ===== */
-html, body { overscroll-behavior-y: none; background: #000; }
+/* root only: body is a scroll container too (html,body{overflow-x:hidden}), and 'none' on it would block vertical scroll chaining to the page */
+html { overscroll-behavior-y: none; }
+html, body { background: #000; }
 /* scrollable containers keep their scroll inside themselves instead of chaining to the page */
 .bz-sheet, .pf-detail, .mc-msgs { overscroll-behavior-y: contain; }   /* only full-screen vertical overlays; never horizontal rows, which would swallow vertical swipes */
 *, *::before, *::after {

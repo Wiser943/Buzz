@@ -40,8 +40,8 @@
     ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach(ev => addEventListener(ev, cancel, { once: true, passive: true }));
     const iv = setInterval(() => {                                       // content (feed, images) arrives late, so retry for ~4s
       n++; const max = document.documentElement.scrollHeight - innerHeight;
-      if (!stop && max >= s.y - 2) { scrollTo(0, s.y); if (Math.abs(scrollY - s.y) <= 2) n = 99; }
-      else if (!stop && n >= 40) scrollTo(0, Math.max(0, max));
+      if (!stop && max >= s.y - 2) { scrollTo({ top: s.y, behavior: 'instant' }); if (Math.abs(scrollY - s.y) <= 2) n = 99; }
+      else if (!stop && n >= 40) scrollTo({ top: Math.max(0, max), behavior: 'instant' });
       if (stop || n >= 40) { clearInterval(iv); restoring = false; save(); }
     }, 100);
   }

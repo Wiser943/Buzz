@@ -10,7 +10,7 @@ function adsenseTags() {
 }
 // Native-app feel inside the Android TWA: pinch-zoom locked, black background before any CSS loads (no white flash).
 const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />';
-const BOOT = '<meta name="mobile-web-app-capable" content="yes"><style id="boot-bg">html,body{background:#000;overscroll-behavior-y:none}</style>';
+const BOOT = '<meta name="mobile-web-app-capable" content="yes"><style id="boot-bg">html,body{background:#000}html{overscroll-behavior-y:none}</style>';
 function indexHtml() {
   let html = fs.readFileSync(FILE, 'utf8');
   html = /<meta[^>]+name=["']viewport["'][^>]*>/i.test(html) ? html.replace(/<meta[^>]+name=["']viewport["'][^>]*>/i, VIEWPORT) : html.replace('</head>', VIEWPORT + '</head>');
