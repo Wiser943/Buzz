@@ -27,6 +27,18 @@ async function contactIds(meId) {
   const back = new Set(theirs.map(f => String(f.follower))), blocked = new Set(blocks.map(b => String(b.blocker) === String(meId) ? String(b.blocked) : String(b.blocker)));
   return mine.map(f => f.following).filter(id => back.has(String(id)) && !blocked.has(String(id)));
 }
+router.post('/react/:id', async (req, res, next) => {
+  try {
+    const emoji = String(req.body.emoji || '');
+    if (!['❤️', '😂', '🔥', '👏', '👍', '😮'].includes(emoji)) return res.status(400).json({ error: 'Unknown reaction.' });
+    const m = await Message.findById(req.params.id);
+    if (!m || !(await Conversation.exists({ _id: m.conversation, participants: req.user._id }))) return res.status(404).json({ error: 'Message not found.' });
+    const mine = x => String(x.user) === String(req.user._id), had = m.reactions.some(x => mine(x) && x.emoji === emoji);
+    m.reactions = m.reactions.filter(x => !mine(x));
+    if (!had) m.reactions.push({ user: req.user._id, emoji });
+    await m.save(); res.json({ reactions: m.reactions.map(x => x.emoji) });
+  } catch (e) { next(e); }
+});
 router.get('/contacts', async (req, res, next) => {
   try { res.json({ users: await User.find({ _id: { $in: await contactIds(req.user._id) }, status: 'active', 'settings.privacy.allowMessages': { $ne: 'nobody' } }).select(card).sort({ displayName: 1 }).limit(200) }); } catch (e) { next(e); }
 });

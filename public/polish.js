@@ -8,8 +8,7 @@ body.guest :is(#msgBtn,#moreBtn,#mSearch,.top-search){display:none!important}
 .toast{background:#fff!important;color:#000!important;font-weight:600;backdrop-filter:none!important}
 .toast *{color:#000!important}
 body[data-view=communities] #main{zoom:.86}
-@media(min-width:901px){.topbar{position:sticky!important;top:0;z-index:40}
-.app-shell :is(.sidebar,.rightbar){position:sticky;top:56px;align-self:start;max-height:calc(100vh - 56px);overflow-y:auto}}
+
 .promo-slides{margin-top:14px;border-radius:16px;padding:20px;min-height:170px;background:linear-gradient(135deg,#0d3b26,#111827);color:#fff;cursor:pointer}
 .promo-slides h3{margin:0 0 8px}.promo-slides p{margin:0;color:#c5ccd1}
 #ptPhases>:is(.pt-phase,.pt-next){position:relative;margin-left:30px}
@@ -68,3 +67,48 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .auth-card .brand{margin-top:44px}
 #ptPhases>:is(.pt-phase,.pt-next){margin-left:28px!important}
 </style>`);
+(()=>{
+const $=s=>document.querySelector(s), embed=window!==top;
+document.head.insertAdjacentHTML('beforeend',`<style>
+html.embed :is(.topbar,.sidebar,.rightbar,.bottom-nav,#fab){display:none!important}
+html.embed #main{margin:0!important;padding:8px!important;width:100%!important;max-width:none!important}
+#dock{position:fixed;right:0;top:var(--tb,64px);bottom:0;width:400px;z-index:45;background:#000;border-left:1px solid #2f3336;display:flex;flex-direction:column}
+#dock button{align-self:flex-end;background:none;border:0;color:#fff;font-size:22px;padding:6px 14px}
+#dock iframe{flex:1;border:0;width:100%}
+.bub{touch-action:pan-y;white-space:pre-wrap;transition:transform .15s}
+.bub[data-r]:not([data-r=""])::after{content:attr(data-r);display:block;width:max-content;margin-top:4px;padding:1px 8px;border-radius:12px;background:#22272b}
+#rx{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:90;display:flex;gap:4px;padding:8px;border-radius:28px;background:#1c1f23;white-space:nowrap}
+#rx button{background:none;border:0;color:#fff;font-size:20px;padding:4px}
+#rx button[data-a]{font-size:13px}
+</style>`);
+if(embed){document.documentElement.classList.add('embed')}
+else addEventListener('click',e=>{
+ const b=e.target.closest('#bellTop,#msgBtn');
+ if(!b||innerWidth<901||!localStorage.getItem('buzzerToken'))return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const url=b.id==='bellTop'?'/notifications':'/messages', old=$('#dock'), same=old?.dataset.url===url;
+ old?.remove();if(same)return;
+ document.body.insertAdjacentHTML('beforeend',`<aside id="dock" data-url="${url}"><button aria-label="Close">×</button><iframe src="${url}" title="${url.slice(1)}"></iframe></aside>`);
+ $('#dock button').onclick=()=>$('#dock').remove();
+},true);
+function menu(m){
+ $('#rx')?.remove();
+ document.body.insertAdjacentHTML('beforeend',`<div id="rx">${['❤️','😂','🔥','👏','👍','😮'].map(x=>`<button>${x}</button>`).join('')}<button data-a="reply">Reply</button><button data-a="copy">Copy</button></div>`);
+ const text=[...m.childNodes].filter(n=>n.nodeName!=='SMALL').map(n=>n.textContent).join('').trim();
+ $('#rx').onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;$('#rx').remove();
+  if(b.dataset.a==='copy')return navigator.clipboard.writeText(text);
+  if(b.dataset.a==='reply'){const i=$('#chIn');if(i){i.value=`↪ ${text.replace(/\s+/g,' ').slice(0,40)}: `;i.focus()}return}
+  try{const d=await api('/api/messages/react/'+m.dataset.mid,'POST',{emoji:b.textContent});m.dataset.r=d.reactions.join('')}catch(err){notify(err.message)}
+ };
+}
+let el,x,y,timer;
+const reset=()=>{clearTimeout(timer);if(el)el.style.transform='';el=null};
+addEventListener('pointerdown',e=>{if(!e.target.closest('#rx'))$('#rx')?.remove();el=e.target.closest('.bub[data-mid]');if(!el)return;x=e.clientX;y=e.clientY;const m=el;timer=setTimeout(()=>{menu(m);reset()},500)});
+addEventListener('pointermove',e=>{if(!el)return;const dx=e.clientX-x;if(Math.abs(dx)>8||Math.abs(e.clientY-y)>8)clearTimeout(timer);if(dx>0&&Math.abs(e.clientY-y)<30)el.style.transform=`translateX(${Math.min(dx,70)}px)`});
+addEventListener('pointerup',e=>{if(el&&e.clientX-x>50)menu(el);reset()});
+addEventListener('pointercancel',reset);
+addEventListener('contextmenu',e=>{const m=e.target.closest('.bub[data-mid]');if(m){e.preventDefault();menu(m)}});
+})();
+/* desktop: header stays at the top on every page */
+if(window===top)document.head.insertAdjacentHTML('beforeend','<style>@media(min-width:901px){body .topbar{position:fixed!important;top:0;left:0;right:0;width:100%;z-index:40}body .main-content{padding-top:calc(var(--tb,58px) + 12px)!important}}</style>');

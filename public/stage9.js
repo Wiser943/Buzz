@@ -168,7 +168,7 @@ screens.chat = {
   async wire(u) {
     window.__chat = u; $('#back').onclick = back;
     const log = $('#chLog'), me = localStorage.getItem('buzzerId') || (await loadMe())?.user?._id; let last = null, timer;
-    const bub = m => `<div class="bub ${String(m.sender) === String(me) ? 'me' : ''}">${esc(m.text)}<small>${new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>`;
+    const bub = m => `<div data-mid="${m._id}" data-r="${(m.reactions || []).map(x => x.emoji).join('')}" class="bub ${String(m.sender) === String(me) ? 'me' : ''}">${esc(m.text)}<small>${new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>`;
     async function pull(first) {
       const d = await api('/api/messages/with/' + encodeURIComponent(u) + (last ? '?after=' + encodeURIComponent(last) : ''));
       if (window.__chat !== u) return;
