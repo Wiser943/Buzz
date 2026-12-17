@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <application android:label="Buzzer" android:icon="@drawable/icon">
+    <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://buzz-iq2m.onrender.com/"/>
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>
