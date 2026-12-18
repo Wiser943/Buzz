@@ -13,7 +13,7 @@ async function hiddenIds(user) {
 // Trending: likes + 2x comments + 3x reposts over the last 14 days; falls back to the newest posts on a quiet network.
 router.get('/trending', optionalAuth, async (req, res, next) => {
   try {
-    const hidden = await hiddenIds(req.user);
+    const hidden = await require('../services/portal').withPortal(await hiddenIds(req.user));
     const base = { status: 'published', visibility: 'public', isRepost: false, threadRoot: null };
     if (hidden.length) base.author = { $nin: hidden };
     const rows = await Post.aggregate([
@@ -32,7 +32,7 @@ router.get('/trending', optionalAuth, async (req, res, next) => {
 });
 router.get('/people', optionalAuth, async (req, res, next) => {
   try {
-    const exclude = await hiddenIds(req.user);
+    const exclude = await require('../services/portal').withPortal(await hiddenIds(req.user));
     if (req.user) { exclude.push(req.user._id); exclude.push(...(await Follow.find({ follower: req.user._id }).select('following')).map(f => f.following)); }
     const users = await User.find({ status: 'active', _id: { $nin: exclude } }).sort({ karma: -1, createdAt: -1 }).limit(12).select(A + ' bio');
     res.json({ users });

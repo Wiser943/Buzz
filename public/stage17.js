@@ -64,7 +64,7 @@ S.dashboard = {
 /* ---------- profile extras: email banner, dashboard button ---------- */
 window.profileExtras = u => {
   if (u.proDashboard && $('#activatePro')) $('#activatePro').textContent = 'Open';
-  if (u.emailVerified === false && !sessionStorage.getItem('mvX') && !$('#mailBanner')) {
+  if (u.emailVerified === false && !u.isVerified && !sessionStorage.getItem('mvX') && !$('#mailBanner')) {
     const b = document.createElement('div'); b.className = 'mail-banner'; b.id = 'mailBanner'; b.innerHTML = `${ico('mail-warning')}<span>Verify your email to secure your account</span><button id="mvSend">Send link</button><button class="x" id="mvX" aria-label="Dismiss">${ico('x')}</button>`;
     $('#ptExtras')?.prepend(b); refreshIcons();
     $('#mvX').onclick = () => { sessionStorage.setItem('mvX', '1'); b.remove(); };

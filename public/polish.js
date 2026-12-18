@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), authed=()=>!!localStorage.getItem('buzzerT
 document.head.insertAdjacentHTML('beforeend',`<style>
 .bottom-nav [data-view=create]{display:none!important}
 #fab{display:none}
-@media(max-width:900px){body[data-view=home] #fab{display:grid;place-items:center;position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:#18d978;color:#000;font-size:32px;z-index:36}}
+@media(max-width:900px){body[data-view=home] #fab,body[data-view=profile] #fab{display:grid;place-items:center;position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:#18d978;color:#000;font-size:32px;z-index:36}}
 body.guest :is(#msgBtn,#moreBtn,#mSearch,.top-search){display:none!important}
 .toast{background:#fff!important;color:#000!important;font-weight:600;backdrop-filter:none!important}
 .toast *{color:#000!important}

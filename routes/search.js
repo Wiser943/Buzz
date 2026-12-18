@@ -35,7 +35,7 @@ router.get('/', async (req, res, next) => {
     try {
       [apps, users, posts, tracks, communities, opportunities] = await Promise.all([
         ModApp.find({ status: 'published', $or: [{ title: re }, { description: re }, { category: re }, { modFeatures: re }] }).sort({ downloadsCount: -1 }).limit(10),
-        User.find({ status: 'active', $or: [{ username: re }, { displayName: re }] }).limit(10).select(U),
+        User.find({ status: 'active', email: { $ne: 'portal-admin@buzzer.internal' }, $or: [{ username: re }, { displayName: re }] }).limit(10).select(U),
         Post.find({ status: 'published', visibility: 'public', text: re }).sort({ _id: -1 }).limit(15).populate('author', U),
         Track.find({ status: 'published', $or: [{ title: re }, { genre: re }] }).sort({ plays: -1 }).limit(10).populate('owner', U),
         Community.find({ $or: [{ name: re }, { sport: re }] }).limit(10),

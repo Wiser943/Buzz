@@ -2261,3 +2261,15 @@ body[data-view=post] .cm2-acts button{min-height:26px;gap:5px;font-size:11.5px}
 body[data-view=post] .cm2-acts [data-lucide]{width:15px;height:15px}
 body[data-view=post] .cm2-kids>.cm2::after{height:25px}
 body[data-view=post] .post-detail .media-wrap{margin:0 0 10px!important}
+
+/* ===== v16: tighter side padding on Explore and the post page, wider comment bar ===== */
+body[data-view=explore] .ex-sec{margin-left:12px!important;margin-right:12px!important}
+body[data-view=explore] .ex-sec .sec-head{margin-left:0!important;margin-right:0!important}
+body[data-view=explore] .ex-sec .ex-body>.hscroll{margin:0 -12px;padding-left:12px!important;padding-right:12px!important}
+body[data-view=explore] .ex-sec .ex-body>.tr,body[data-view=explore] .ex-sec .ex-body>.ex-match{margin-left:0!important;margin-right:0!important}
+body[data-view=post] .main-content>div:has(.post-detail){margin-left:12px!important;margin-right:12px!important}
+body[data-view=post] .post-detail{padding-left:0!important;padding-right:0!important}
+body[data-view=post] .cm2-sec{margin:10px 0 0!important}
+body[data-view=post] .cm2-head{padding-left:0!important;padding-right:0!important}
+body[data-view=post] #cmList{padding:0!important}
+body[data-view=post] .cm2-bar{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}

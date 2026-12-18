@@ -33,12 +33,13 @@ router.get('/', optionalAuth, async (req, res, next) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
     const query = { status: 'published', visibility: 'public', threadRoot: null };
     let hidden = [];
-    if (req.user) { hidden = (await Block.find({ $or: [{ blocker: req.user._id }, { blocked: req.user._id }] })).map(b => String(b.blocker) === String(req.user._id) ? b.blocked : b.blocker); if (hidden.length) query.author = { $nin: hidden }; }
+    const _portal = await require('../services/portal').portalId(); if (_portal) query.author = { $nin: [_portal] };
+    if (req.user) { hidden = (await Block.find({ $or: [{ blocker: req.user._id }, { blocked: req.user._id }] })).map(b => String(b.blocker) === String(req.user._id) ? b.blocked : b.blocker); if (hidden.length) query.author = { $nin: [...hidden, ...(_portal ? [_portal] : [])] }; }
     if (req.query.feed === 'following') {
       if (!req.user) return res.status(401).json({ error: 'Log in to see posts from people you follow.' });
       const hide = new Set(hidden.map(String));
       const ids = (await Follow.find({ follower: req.user._id }).select('following')).map(f => f.following).concat(req.user._id).filter(id => !hide.has(String(id)));
-      query.author = { $in: ids };
+      query.author = { $in: ids.filter(id => String(id) !== String(_portal)) };
     }
     if (req.query.before && mongoose.isValidObjectId(req.query.before)) query._id = { $lt: req.query.before };
     if (mongoose.isValidObjectId(req.query.community)) query.community = req.query.community;
