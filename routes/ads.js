@@ -40,7 +40,7 @@ router.patch('/:id', auth, async (req, res, next) => {
 });
 router.get('/serve', async (_req, res, next) => {
   try {
-    const now = new Date(), live = await Ad.find({ status: 'approved', startsAt: { $lte: now }, endsAt: { $gte: now } }).select('title text mediaUrl ctaLabel ctaUrl').limit(30);
+    const now = new Date(), live = await Ad.find({ status: 'approved', startsAt: { $lte: now }, endsAt: { $gte: now } }).select('title text mediaUrl ctaLabel ctaUrl advertiser').populate('advertiser', 'username displayName avatarUrl isVerified').limit(30);
     res.json({ ad: live.length ? live[Math.floor(Math.random() * live.length)] : null });
     Ad.updateMany({ status: 'approved', endsAt: { $lt: now } }, { status: 'ended' }).catch(() => {});
   } catch (e) { next(e); }

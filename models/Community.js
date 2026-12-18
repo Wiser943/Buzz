@@ -5,6 +5,7 @@ const S = new mongoose.Schema({
   slug: { type: String, required: true, unique: true, lowercase: true },
   sport: { type: String, trim: true, maxlength: 30, default: '' },
   description: { type: String, trim: true, maxlength: 300, default: '' },
+  imageUrl: { type: String, default: '' },
   owner: { type: ObjectId, ref: 'User', required: true },
   membersCount: { type: Number, default: 1 }
 }, { timestamps: true });

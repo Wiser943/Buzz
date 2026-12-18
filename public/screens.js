@@ -31,10 +31,10 @@ function sheet(html, cls = '') {
 const item = (id, icon, label, red) => `<button class="sh-item${red ? ' red' : ''}" id="${id}">${ico(icon)}<span>${label}</span></button>`;
 function shareProfile(u = myName()) { const url = location.origin + '/u/' + u; navigator.share ? navigator.share({ title: 'Buzzer profile', url }).catch(() => {}) : navigator.clipboard?.writeText(url).then(() => notify('Profile link copied')); }
 function ownMenu() {
-  sheet(`<div class="sh-pair"><button id="mShare" class="sh-tile">${ico('share')}<small>Share Profile</small></button><button id="mRefer" class="sh-tile gold">${ico('hand-coins')}<small>Refer a Friend</small></button></div><div class="sh-group">${item('mEdit', 'square-pen', 'Edit Profile')}${item('mSet', 'settings', 'Settings')}</div><div class="sh-group">${item('mOut', 'log-out', 'Log Out', 1)}</div>`);
+  sheet(`<div class="sh-pair"><button id="mShare" class="sh-tile">${ico('share')}<small>Share Profile</small></button><button id="mRefer" class="sh-tile gold">${ico('hand-coins')}<small>Refer a Friend</small></button></div><div class="sh-group">${item('mSet', 'settings', 'Settings')}</div><div class="sh-group">${item('mOut', 'log-out', 'Log Out', 1)}</div>`);
   $('#mShare').onclick = () => { closeSheets(); shareProfile(); };
   $('#mRefer').onclick = () => { closeSheets(); render('invite'); };
-  $('#mEdit').onclick = () => render('profileEdit'); $('#mSet').onclick = () => render('settings');
+  $('#mSet').onclick = () => render('settings');
   $('#mOut').onclick = () => { ['buzzerToken', 'buzzerUsername', 'buzzerId', 'buzzerName'].forEach(k => localStorage.removeItem(k)); meUser = null; notify('Signed out'); render('home'); };
 }
 
@@ -156,7 +156,7 @@ screens.profile = {
     const d = await loadMe(); if (!d || currentView !== 'profile') return;
     $('#pfHero').outerHTML = pfHero(d.user, true); refreshIcons(); pfBindHero(ownCtx);
     localStorage.setItem('buzzerName', d.user.displayName);
-    $('#addAv').onclick = () => $('#avFile').click(); pfOpenDetail(ownCtx());
+    $('#addAv').onclick = () => render('profileEdit'); pfOpenDetail(ownCtx());
     $('#avFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); notify('Uploading photo…'); try { const r = await fetch('/api/uploads/avatar', { method: 'POST', headers: headers(false), body: fd }), j = await r.json(); if (!r.ok) throw new Error(j.error); notify('Photo updated'); render('profile'); } catch (x) { notify(x.message); } };
   }
 };
@@ -176,7 +176,7 @@ screens.points = {
   },
   async wire() {
     wireTop(); $('#ptSend').onclick = () => notify('Coming soon'); $('#ptEarn').onclick = () => render('tasks');
-    api('/api/points/phases').then(({ phases }) => { const host = $('#ptPhases'); if (!host || currentView !== 'points') return; const dt = v => v ? new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '', cur = phases.filter(p => p.status === 'current'), nxt = phases.filter(p => p.status === 'next'), done = phases.filter(p => p.status === 'done'); host.innerHTML = cur.map(p => `<div class="pt-phase"><small class="cap">CURRENT PHASE:</small><b>📌 ${esc(p.title)}</b>${p.body ? `<p>${esc(p.body)}</p>` : ''}${p.date ? `<small class="pt-date">${ico('calendar')} ${dt(p.date)}</small>` : ''}</div>`).join('') + (nxt.length ? `<small class="cap pad">NEXT PHASES:</small>${nxt.map(p => `<div class="pt-next"><div><b>${esc(p.title)}</b>${p.body ? `<small>${esc(p.body)}</small>` : ''}</div>${p.date ? `<span>${ico('calendar')} ${dt(p.date)}</span>` : ''}</div>`).join('')}` : '') + (done.length ? `<small class="cap pad">COMPLETED:</small>${done.map(p => `<div class="pt-next done"><div><b>${esc(p.title)}</b>${p.body ? `<small>${esc(p.body)}</small>` : ''}</div>${ico('check-circle')}</div>`).join('')}` : ''); refreshIcons(); }).catch(() => {});
+    api('/api/points/phases').then(({ phases }) => { const host = $('#ptPhases'); if (!host || currentView !== 'points') return; const dt = v => v ? new Date(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '', cur = phases.filter(p => p.status === 'current'), nxt = phases.filter(p => p.status === 'next'), done = phases.filter(p => p.status === 'done'); host.innerHTML = cur.map(p => `<div class="pt-phase"><small class="cap">CURRENT PHASE:</small><b>📌 ${esc(p.title)}</b>${p.body ? `<p>${esc(p.body)}</p>` : ''}${p.date ? `<button type="button" class="pt-date pt-cal" data-ph="${p._id}" aria-label="Add to calendar">${ico('calendar')} ${dt(p.date)}</button>` : ''}</div>`).join('') + (nxt.length ? `<small class="cap pad">NEXT PHASES:</small>${nxt.map(p => `<div class="pt-next"><div><b>${esc(p.title)}</b>${p.body ? `<small>${esc(p.body)}</small>` : ''}</div>${p.date ? `<button type="button" class="pt-cal" data-ph="${p._id}" aria-label="Add to calendar">${ico('calendar')} ${dt(p.date)}</button>` : ''}</div>`).join('')}` : '') + (done.length ? `<small class="cap pad">COMPLETED:</small>${done.map(p => `<div class="pt-next done"><div><b>${esc(p.title)}</b>${p.body ? `<small>${esc(p.body)}</small>` : ''}</div>${ico('check-circle')}</div>`).join('')}` : ''); host.querySelectorAll('.pt-cal').forEach(b => b.onclick = () => addToCalendar(phases.find(p => p._id === b.dataset.ph))); refreshIcons(); }).catch(() => {});
     $('#vX')?.addEventListener('click', () => { sessionStorage.setItem('vbX', '1'); $('#vBanner').remove(); }); $('#vUp')?.addEventListener('click', () => openPurchase(0));
     $('#activatePro').onclick = () => render('dashboard'); $('#oppCard').onclick = () => render('opportunities');
     const d = await loadMe(); if (d && currentView === 'points') { if (d.user.isVerified) { $('#vBanner')?.remove(); $('#mailBanner')?.remove(); } else profileExtras(d.user); }
@@ -394,3 +394,13 @@ function fromLocation() {
 }
 addEventListener('popstate', fromLocation);
 document.querySelector('a.brand')?.addEventListener('click', e => { e.preventDefault(); render('home'); });
+
+/* Roadmap dates: tapping one saves the phase to the phone's calendar (an .ics file that opens in the Calendar app) with reminders. */
+function addToCalendar(p) {
+  if (!p || !p.date) return;
+  const d = new Date(p.date), pad = n => String(n).padStart(2, '0'), ymd = x => `${x.getFullYear()}${pad(x.getMonth() + 1)}${pad(x.getDate())}`, nx = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  const t = v => String(v || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, m => '\\' + m);
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Buzzer//Roadmap//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${p._id}@buzzer`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${ymd(d)}`, `DTEND;VALUE=DATE:${ymd(nx)}`, `SUMMARY:${t('Buzzer: ' + p.title)}`, `DESCRIPTION:${t(p.body)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Buzzer roadmap', 'TRIGGER:-P1D', 'END:VALARM', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Buzzer roadmap', 'TRIGGER:PT9H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'buzzer-' + ymd(d) + '.ics'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  notify('Opening your calendar…');
+}

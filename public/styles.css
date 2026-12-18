@@ -2273,3 +2273,20 @@ body[data-view=post] .cm2-sec{margin:10px 0 0!important}
 body[data-view=post] .cm2-head{padding-left:0!important;padding-right:0!important}
 body[data-view=post] #cmList{padding:0!important}
 body[data-view=post] .cm2-bar{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}
+
+/* ===== v17: post-style sponsored card, smaller + button, community images, calendar chips ===== */
+.sponsored{padding:0!important;background:#0b0b0b;overflow:hidden}
+.sp-top{display:flex;align-items:center;gap:10px;padding:12px 14px 10px}
+.sp-av{flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#1c1d1f;color:#fff;font-weight:800}
+.sp-av img{width:100%;height:100%;object-fit:cover}
+.sp-who{display:grid;line-height:1.25}.sp-who b{font-size:15px}.sp-who small{color:#8b8f93;font-size:12px}
+.sponsored .sp-img{display:block;width:100%;height:auto}
+.sponsored .sp-body{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:#202224}
+.sp-copy{min-width:0;display:grid;gap:3px}.sp-copy b{font-size:14.5px}.sp-copy p{margin:0;color:#a3a8ad;font-size:12.5px;line-height:1.35}
+.sponsored .sp-cta{flex:none;justify-self:auto;background:transparent;color:#fff;border:1.5px solid #6b7075;border-radius:20px;padding:9px 16px;font-weight:700;font-size:13.5px;white-space:nowrap}
+@media(max-width:900px){body[data-view=home] #fab,body[data-view=profile] #fab{width:44px!important;height:44px!important;font-size:26px!important;right:14px!important}}
+.pt-cal{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:inherit;font:inherit;background:transparent;border:1px solid #2f3337;border-radius:16px;padding:6px 12px}
+.pt-cal:active{background:#1a1d1f}
+.dc-ic{overflow:hidden}.dc-ic img{width:100%;height:100%;object-fit:cover;display:block}
+.dcp-banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.dcm-img{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;padding:12px;border-radius:12px;background:#10201a;color:#18d978;border:1px solid #1f4a35;font-weight:700}

@@ -42,4 +42,18 @@ const profileImage = (field, label) => (req, res) => {
 };
 router.post('/avatar', auth, limit, profileImage('avatarUrl', 'profile'));
 router.post('/cover', auth, limit, profileImage('coverUrl', 'cover'));
+// Community owners can set or change their community's picture.
+router.post('/community/:slug', auth, limit, (req, res) => {
+  profileUpload(req, res, async err => {
+    if (sendError(err, res)) return;
+    if (!req.file || !imageTypes.has(req.file.mimetype)) return res.status(400).json({ error: 'Upload an image.' });
+    try {
+      const c = await require('../models/Community').findOne({ slug: String(req.params.slug).toLowerCase() });
+      if (!c) return res.status(404).json({ error: 'Community not found.' });
+      if (String(c.owner) !== String(req.user._id)) return res.status(403).json({ error: 'Only the community owner can change its image.' });
+      await assertFile(req.file); c.imageUrl = await hostImage(req.file); await c.save();
+      res.status(201).json({ url: c.imageUrl });
+    } catch (e) { fail(res, e); }
+  });
+});
 module.exports = router;

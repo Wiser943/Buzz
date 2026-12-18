@@ -380,7 +380,8 @@ window.injectAds = async function (t) {
     const posts = [...t.querySelectorAll('.feed-post')]; if (posts.length < 3) return;
     const [{ ad }, cfg] = await Promise.all([api('/api/ads/serve'), adCfg || api('/api/ads/config')]); adCfg = cfg;
     if (ad) {
-      posts[2].insertAdjacentHTML('afterend', `<article class="feed-post sponsored" data-ad="${ad._id}"><div class="sp-head"><small>Sponsored</small></div>${ad.mediaUrl ? `<img class="sp-img" src="${esc(ad.mediaUrl)}" alt="" loading="lazy">` : ''}<div class="sp-body"><b>${esc(ad.title)}</b>${ad.text ? `<p>${esc(ad.text)}</p>` : ''}<button class="sp-cta">${esc(ad.ctaLabel)}</button></div></article>`);
+      const adv = ad.advertiser && typeof ad.advertiser === 'object' ? ad.advertiser : null, advName = adv ? (adv.displayName || adv.username) : 'Sponsored';
+      posts[2].insertAdjacentHTML('afterend', `<article class="feed-post sponsored" data-ad="${ad._id}"><div class="sp-top"><span class="sp-av">${adv?.avatarUrl ? `<img src="${esc(adv.avatarUrl)}" alt="">` : esc(advName.slice(0, 1).toUpperCase())}</span><div class="sp-who"><b>${esc(advName)}</b><small>Sponsored</small></div></div>${ad.mediaUrl ? `<img class="sp-img" src="${esc(ad.mediaUrl)}" alt="" loading="lazy">` : ''}<div class="sp-body"><div class="sp-copy"><b>${esc(ad.title)}</b>${ad.text ? `<p>${esc(ad.text)}</p>` : ''}</div><button class="sp-cta">${esc(ad.ctaLabel)}</button></div></article>`);
       const el = qs(`[data-ad="${ad._id}"]`, t); fetch(`/api/ads/${ad._id}/impression`, { method: 'POST' }).catch(() => {});
       qs('.sp-cta', el).onclick = () => { fetch(`/api/ads/${ad._id}/click`, { method: 'POST' }).catch(() => {}); window.open(ad.ctaUrl, '_blank', 'noopener,noreferrer'); };
     }
