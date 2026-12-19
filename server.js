@@ -67,6 +67,7 @@ app.use('/api/engage', require('./routes/engage'));
 app.use('/api/leagues', require('./routes/leagues'));
 app.use('/api/apps', require('./routes/appsx'));
 app.use('/api/apps', require('./routes/apps'));
+process.on('unhandledRejection', e => console.error('[unhandledRejection]', e));
 app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(err.status || 500).json({ error: 'Unexpected server error.' });
@@ -82,6 +83,7 @@ if (process.env.MONGODB_URI) {
     const emails = (process.env.ADMIN_EMAILS || 'wiser943,wisdomwise419@gmail.com').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
     await require('./models/User').updateMany({ $or: [{ email: { $in: emails } }, { username: 'wiser943' }] }, { role: 'admin', isVerified: true });
     const ps = require('./services/paystack.service');
+    setInterval(() => { require('./services/bot').dailyFixtures().catch(e => console.error('[bot]', e.message)); require('./services/levels').sweep().catch(() => {}); require('./services/communityRewards').sweep().catch(() => {}); }, 30 * 60e3).unref();
     const fx = require('./services/fixtures'); setTimeout(() => fx.sync(true), 8000).unref(); setInterval(() => fx.sync(), 30 * 60e3).unref();
     // push alerts: 30-minute kickoff reminder
     const push = require('./services/push'), Match = require('./models/Match');

@@ -13,7 +13,12 @@ const LEVELS = [
   { name: 'Valued', min: 800, c: 0, b: 1, blurb: 'A trusted voice whose posts help the community.' },
   { name: 'Respected', min: 1500, c: 0, b: 2, blurb: 'A pillar of the community that others look up to.' },
   { name: 'Trusted', min: 3000, c: 0, b: 3, blurb: 'One of the most reliable members on Buzzer.' },
-  { name: 'Legend', min: 6000, c: 1, b: 3, blurb: 'The highest honour on Buzzer.' }
+  { name: 'Legend', min: 6000, c: 1, b: 3, blurb: 'A legend of the Buzzer community. Higher honours are still ahead.' },
+  { name: 'Icon', min: 10000, c: 2, b: 3, p: 100, blurb: 'Your name is known across the sports community.' },
+  { name: 'Champion', min: 15000, c: 3, b: 3, p: 150, blurb: 'A proven champion of great takes and good vibes.' },
+  { name: 'Hall of Famer', min: 25000, c: 1, b: 4, p: 250, blurb: 'Enshrined among the most influential members.' },
+  { name: 'Superstar', min: 40000, c: 2, b: 4, p: 400, blurb: 'A true superstar whose posts light up the feed.' },
+  { name: 'G.O.A.T', min: 75000, c: 3, b: 4, p: 1000, blurb: 'The greatest of all time on Buzzer. The highest honour.' }
 ];
 const levelOf = k => LEVELS.reduce((a, l, i) => k >= l.min ? i : a, 0);
 window.karmaLevelName = k => LEVELS[levelOf(Number(k) || 0)].name;
@@ -35,7 +40,7 @@ S.karma = {
     $('#back').onclick = back; $('#kGuide').onclick = guide;
     try {
       const d = await api('/api/account/karma'), i = levelOf(d.karma), L = LEVELS[i], next = LEVELS[i + 1];
-      $('#kBody').innerHTML = `<div class="k-stats"><div><small>KARMA:</small><b>${d.karma.toLocaleString()}</b></div><div><small>COMMENTS:</small><b>${d.comments}</b></div><div><small>BUZZER AGE:</small><b>${ageOf(d.joinedAt)}</b></div></div><div class="k-level"><small>KARMA LEVEL:</small><h2>${L.name}</h2><p>${L.blurb}</p>${next ? `<div class="k-bar"><i style="width:${Math.min(100, Math.round((d.karma - L.min) / (next.min - L.min) * 100))}%"></i></div><small class="muted">${(next.min - d.karma).toLocaleString()} more karma to reach ${next.name}</small>` : '<small class="muted">You reached the top level.</small>'}</div><div class="k-grid">${LEVELS.map((l, j) => `<div class="k-item ${j === i ? 'cur' : ''}">${badge(j, j === i ? 'on' : j < i ? 'done' : 'lock')}<b>${l.name}</b><small>${l.min}+ Karma</small></div>`).join('')}</div>`;
+      $('#kBody').innerHTML = `<div class="k-stats"><div><small>KARMA:</small><b>${d.karma.toLocaleString()}</b></div><div><small>COMMENTS:</small><b>${d.comments}</b></div><div><small>BUZZER AGE:</small><b>${ageOf(d.joinedAt)}</b></div></div><div class="k-level"><small>KARMA LEVEL:</small><h2>${L.name}</h2><p>${L.blurb}</p>${next ? `<div class="k-bar"><i style="width:${Math.min(100, Math.round((d.karma - L.min) / (next.min - L.min) * 100))}%"></i></div><small class="muted">${(next.min - d.karma).toLocaleString()} more karma to reach ${next.name}${next.p ? ` · earns +${next.p} bonus points` : ''}</small>` : '<small class="muted">You reached the top level.</small>'}</div><div class="k-grid">${LEVELS.map((l, j) => `<div class="k-item ${j === i ? 'cur' : ''}">${badge(j, j === i ? 'on' : j < i ? 'done' : 'lock')}<b>${l.name}</b><small>${l.min.toLocaleString()}+ Karma</small>${l.p ? `<small class="k-bonus">+${l.p} bonus</small>` : ''}</div>`).join('')}</div>`;
     } catch (e) { errBox($('#kBody'), e); }
   }
 };
@@ -138,7 +143,7 @@ for (const k of ['terms', 'privacy']) S[k] = {
 
 window.openHelp = (supportEmail = '') => { const faq = [['How do I get verified?', 'Open Profile and tap GoPro to see verification plans, or use Upgrade Now on your profile.'], ['Why can’t I comment?', 'Commenting needs a minimum amount of karma. Earn karma by making correct predictions and taking part.'], ['Why can’t I message someone?', 'You can message people you follow who also follow you back, and who allow messages.'], ['How do predictions work?', 'Predict the score before kick-off. An exact score earns 5 points and the right result earns 2. Scores update automatically after matches.'], ['How is my streak counted?', 'Posting, commenting or adding to a thread counts for the day (UTC). Miss a full day and it restarts.'], ['How do I delete or edit a post?', 'Tap the three dots on your post.']]; sheet(`<h3 class="sh-title">Help and support</h3><div class="faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>${supportEmail ? `<a class="purchase" href="mailto:${esc(supportEmail)}?subject=Buzzer%20support">${ico('mail')}Contact support</a>` : '<p class="muted pad2">Support contact is not configured yet.</p>'}`); refreshIcons(); };
 /* ---------- settings ---------- */
-const clearSession = () => { Object.keys(localStorage).filter(k => k.startsWith('buzzer')).forEach(k => localStorage.removeItem(k)); meUser = null; };
+const clearSession = () => { window.buzzerPush?.detach?.(); Object.keys(localStorage).filter(k => k.startsWith('buzzer')).forEach(k => localStorage.removeItem(k)); meUser = null; };
 const row = (id, icon, title, sub = '', right = '') => `<button class="st-row" id="${id}">${ico(icon)}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${right || ico('chevron-right', 'chev')}</button>`;
 const sw = (k, icon, title, sub, on) => `<label class="st-row st-sw">${ico(icon)}<span><b>${title}</b><small>${sub}</small></span><input type="checkbox" class="sw" data-k="${k}" ${on ? 'checked' : ''}><i class="sw-ui"></i></label>`;
 S.settings = {

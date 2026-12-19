@@ -6,6 +6,7 @@ const postSchema = new mongoose.Schema({
   mediaType: { type: String, enum: ['none', 'image', 'video'], default: 'none' },
   visibility: { type: String, enum: ['public', 'followers'], default: 'public' },
   status: { type: String, enum: ['pending', 'published', 'removed'], default: 'published' },
+  autoKey: { type: String, default: undefined, index: { unique: true, sparse: true } },
   likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   commentsCount: { type: Number, default: 0 },
   isRepost: { type: Boolean, default: false },

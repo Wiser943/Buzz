@@ -67,7 +67,7 @@ router.post('/', auth, rateLimit({ windowMs: 3600e3, max: 40, by: 'user', messag
       const hrs = [24, 72, 168].includes(Number(pollIn.hours)) ? Number(pollIn.hours) : 24;
       poll = { options: opts.map(t => ({ text: t, votes: 0 })), endsAt: new Date(Date.now() + hrs * 3600e3) };
     }
-    const cleanText = typeof text === 'string' ? text.trim() : '';
+    let cleanText = typeof text === 'string' ? text.trim() : '';
     if (!cleanText && !poll && (!Array.isArray(media) || !media.length)) return res.status(400).json({ error: 'A post needs text or media.' });
     if (cleanText.length > 5000) return res.status(400).json({ error: 'Post text is too long.' });
     if (!['none', 'image', 'video'].includes(mediaType)) return res.status(400).json({ error: 'Invalid media type.' });
@@ -75,6 +75,7 @@ router.post('/', auth, rateLimit({ windowMs: 3600e3, max: 40, by: 'user', messag
     if (!Array.isArray(media) || media.length > 4 || media.some(x => typeof x !== 'string' || x.length > 2048)) return res.status(400).json({ error: 'Invalid media list.' });
     const sc = scan(cleanText); if (sc.reject) return res.status(400).json({ error: 'Your post contains disallowed words.' });
     const sp = cleanText ? await require('../services/spam').checkPost(req.user, cleanText, Post) : {}; if (sp.reject) return res.status(400).json({ error: sp.reject });
+    cleanText = require('../services/autotag').apply(cleanText);
     let community = null;
     if (communityId) { if (!mongoose.isValidObjectId(communityId) || !(await Membership.exists({ community: communityId, user: req.user._id }))) return res.status(403).json({ error: 'Join the community before posting in it.' }); community = communityId; }
     let root = null;

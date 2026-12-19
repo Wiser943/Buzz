@@ -46,14 +46,17 @@ router.post('/cover', auth, limit, profileImage('coverUrl', 'cover'));
 router.post('/community/:slug', auth, limit, (req, res) => {
   profileUpload(req, res, async err => {
     if (sendError(err, res)) return;
-    if (!req.file || !imageTypes.has(req.file.mimetype)) return res.status(400).json({ error: 'Upload an image.' });
     try {
-      const c = await require('../models/Community').findOne({ slug: String(req.params.slug).toLowerCase() });
+      if (!req.file || !imageTypes.has(req.file.mimetype)) return res.status(400).json({ error: 'Choose a JPG, PNG, WEBP or GIF image.' });
+      const Community = require('../models/Community'), slug = String(req.params.slug || '').toLowerCase();
+      const c = await Community.findOne({ slug }).select('owner').lean();
       if (!c) return res.status(404).json({ error: 'Community not found.' });
       if (String(c.owner) !== String(req.user._id)) return res.status(403).json({ error: 'Only the community owner can change its image.' });
-      await assertFile(req.file); c.imageUrl = await hostImage(req.file); await c.save();
-      res.status(201).json({ url: c.imageUrl });
-    } catch (e) { fail(res, e); }
+      await assertFile(req.file);
+      const url = await hostImage(req.file);
+      await Community.updateOne({ _id: c._id, owner: req.user._id }, { $set: { imageUrl: url } }, { runValidators: false });
+      res.status(201).json({ url });
+    } catch (e) { console.error('[community-image]', e); if (!res.headersSent) fail(res, e); }
   });
 });
 module.exports = router;

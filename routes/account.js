@@ -77,7 +77,7 @@ router.delete('/', rateLimit({ windowMs: 3600e3, max: 5, by: 'user' }), async (r
 });
 
 router.get('/karma', async (req, res, next) => {
-  try { res.json({ karma: req.user.karma || 0, comments: await Comment.countDocuments({ author: req.user._id }), joinedAt: req.user.createdAt, streak: streakView(req.user.streak) }); } catch (e) { next(e); }
+  try { const lv = await require('../services/levels').award(req.user._id); if (lv) req.user.karma = lv.karma; res.json({ karma: req.user.karma || 0, comments: await Comment.countDocuments({ author: req.user._id }), joinedAt: req.user.createdAt, streak: streakView(req.user.streak) }); } catch (e) { next(e); }
 });
 
 // ----- Professional dashboard -----

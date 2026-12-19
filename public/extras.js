@@ -21,8 +21,12 @@
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Could not turn on alerts.');
     localStorage.setItem(KEY, JSON.stringify(list)); return list;
   }
+  async function detach() {
+    try { if (!supported()) return; const reg = await navigator.serviceWorker.ready, s = await reg.pushManager.getSubscription(); if (s) { await fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: s.endpoint }) }).catch(() => {}); await s.unsubscribe().catch(() => {}); } localStorage.setItem(KEY, '[]'); } catch (_) { }
+  }
   window.buzzerPush = {
-    supported, topics,
+    supported, topics, detach,
+    async enableActivity() { const cur = topics(); return setTopics(cur.includes('activity') ? cur : [...cur, 'activity']); },
     has: t => topics().includes(t) && supported() && Notification.permission === 'granted',
     async toggle(t) { const cur = topics(), next = cur.includes(t) ? cur.filter(x => x !== t) : [...cur, t]; await setTopics(next); return next.includes(t); }
   };
@@ -33,7 +37,7 @@
   const links = [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/about', 'About'], ['/dmca', 'DMCA'], ['/contact', 'Contact']];
   const LANGS = [['en', 'English'], ['pcm', 'Naijá Pidgin']];
   function openMore() {
-    const alerts = [].map(t => `<button class="more-alert" data-t="${t}"><span>${t === 'apps' ? 'New mod apps' : 'Match alerts (kickoff & results)'}</span><i class="more-sw ${window.buzzerPush.has(t) ? 'on' : ''}"></i></button>`).join('');
+    const alerts = (localStorage.getItem('buzzerToken') ? ['activity'] : []).map(t => `<button class="more-alert" data-t="${t}"><span>${t === 'activity' ? 'Notifications on this phone' : t === 'apps' ? 'New mod apps' : 'Match alerts (kickoff & results)'}</span><i class="more-sw ${window.buzzerPush.has(t) ? 'on' : ''}"></i></button>`).join('');
     const saver = `<button class="more-alert" id="saverRow"><span>Data saver (smaller, lazy media)</span><i class="more-sw ${window.buzzerSaver.on() ? 'on' : ''}"></i></button>`;
     const lang = localStorage.getItem('buzzerLang') || 'en';
     sheet(`<h3 class="sh-title">More</h3><div class="more-grid">${go.map(([v, i, n]) => `<button class="more-item" data-go="${v}"><i data-lucide="${i}"></i><span>${n}</span></button>`).join('')}<button class="more-item" data-act="reels"><i data-lucide="clapperboard"></i><span>Reels</span></button><button class="more-item" data-act="leagues"><i data-lucide="swords"></i><span>Leagues</span></button><button class="more-item" data-act="invite"><i data-lucide="gift"></i><span>Invite &amp; earn</span></button><button class="more-item" data-go="tasks"><i data-lucide="list-checks"></i><span>Tasks</span></button></div><div class="more-sec">Alerts &amp; data</div>${alerts}${saver}<div class="more-sec">Language</div><div class="more-langs">${LANGS.map(([c, n]) => `<button class="more-lang ${c === lang ? 'on' : ''}" data-lang="${c}">${n}</button>`).join('')}</div><div class="more-links">${links.map(([h, n]) => `<a href="${h}">${n}</a>`).join('')}</div>`);
@@ -314,4 +318,18 @@
     try { return await a0.call(this, path, method, ...rest); }
     finally { if (b) { b.classList.remove('is-busy'); b.disabled = false; } }
   };
+
+  /* ---------- phone notifications: ask once after sign-in, and keep this device linked to the signed-in account ---------- */
+  setTimeout(async () => {
+    try {
+      if (!localStorage.getItem('buzzerToken') || !supported()) return;
+      const k = await (await fetch('/api/push/key')).json(); if (!k.key) return;
+      if (Notification.permission === 'granted' && topics().includes('activity')) { if (!sessionStorage.getItem('pushSynced')) { sessionStorage.setItem('pushSynced', '1'); window.buzzerPush.enableActivity().catch(() => {}); } return; }
+      if (Notification.permission !== 'default' || localStorage.getItem('buzzerPushAsked')) return;
+      localStorage.setItem('buzzerPushAsked', '1');
+      sheet(`<h3 class="sh-title">Get notifications on your phone</h3><p class="muted pad2">Know right away when someone likes, comments, follows you or mentions you, even when Buzzer is closed.</p><button class="save-avatar" id="pnOn">Turn on notifications</button><button class="outline-btn wide" id="pnNo" style="margin-top:8px">Not now</button>`);
+      document.getElementById('pnNo').onclick = () => closeSheets();
+      document.getElementById('pnOn').onclick = async () => { try { await window.buzzerPush.enableActivity(); closeSheets(); notify('Notifications are on'); } catch (e) { closeSheets(); notify(e.message); } };
+    } catch (_) { }
+  }, 12000);
 })();

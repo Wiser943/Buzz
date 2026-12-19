@@ -89,6 +89,7 @@ function pfOpenDetail(c) {
   q('#pdMsg').onclick = () => { if (!token()) return authOpen('login'); pfCloseDetail(); own ? render('messages') : render('chat', u.username); };
   q('#pdMain').onclick = async () => {
     if (own) { pfCloseDetail(); return render('profileEdit'); }
+    const b0 = q('#pdMain'); if (b0 && c.isFollowing) { const want = !c.isFollowing(); b0.innerHTML = `${ico(want ? 'user-check' : 'user-plus')}${want ? 'Following' : 'Follow'}`; refreshIcons(); const fo0 = c.followers && c.followers(); if (fo0 != null) q('#pdFo').textContent = fmt(fo0 + (want ? 1 : -1)); }
     const on = await c.toggleFollow(); const b = q('#pdMain'); if (!b) return;
     b.innerHTML = `${ico(on ? 'user-check' : 'user-plus')}${on ? 'Following' : 'Follow'}`; refreshIcons();
     const fo = c.followers && c.followers(); if (fo != null) q('#pdFo').textContent = fmt(fo);

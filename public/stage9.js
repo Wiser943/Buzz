@@ -66,7 +66,7 @@ async function ownPostSheet(id) {
       document.querySelectorAll('.ct[data-u]').forEach(c => c.onclick = () => render('user', c.dataset.u));
     } catch (e) { notify(e.message); }
   };
-  $('#opPin').onclick = async () => { try { const d = await api(`/api/posts/${id}/pin`, 'POST'); closeSheets(); notify(d.pinned ? 'Pinned to your profile' : 'Unpinned'); if (currentView === 'profile') render('profile'); } catch (e) { notify(e.message); } };
+  $('#opPin').onclick = async () => { try { const d = await api(`/api/posts/${id}/pin`, 'POST'); closeSheets(); notify(d.pinned ? 'Pinned to your profile' : 'Unpinned'); document.querySelectorAll(`[data-post="${id}"]`).forEach(x => { const art = x.closest('article'), sm = art?.querySelector('.ph-name small'); if (sm) { sm.querySelector('.pin-ic')?.remove(); if (d.pinned) sm.insertAdjacentHTML('afterbegin', `<span class="pin-ic">${ico('pin')}</span>`); } art?.querySelectorAll('.tx-chip.pin').forEach(c => c.remove()); if (d.pinned && art?.querySelector('.tx-chips')) art.querySelector('.tx-chips').insertAdjacentHTML('beforeend', `<span class="tx-chip pin">${ico('pin')}</span>`); }); refreshIcons(); } catch (e) { notify(e.message); } };
   $('#opTr').onclick = () => { if (!(post.text || '').trim()) return notify('This post has no description to translate'); closeSheets(); window.open('https://translate.google.com/?sl=auto&tl=en&op=translate&text=' + encodeURIComponent(post.text.slice(0, 1500)), '_blank', 'noopener'); };
   $('#opDel').onclick = async () => {
     if (!await bzConfirm('This cannot be undone.', { title: 'Delete this post?', okText: 'Delete', danger: true })) return;

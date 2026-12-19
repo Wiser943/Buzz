@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema({
   isVerified: { type: Boolean, default: false },
   role: { type: String, enum: ['user', 'moderator', 'admin'], default: 'user' },
   karma: { type: Number, default: 0, min: 0 },
+  levelReached: { type: Number, default: 0 },
   predPoints: { type: Number, default: 0, min: 0, index: true },
   status: { type: String, enum: ['active', 'suspended', 'banned'], default: 'active' },
   strikes: { type: Number, default: 0 },

@@ -65,5 +65,5 @@ self.addEventListener('fetch', e => {
   if (STATIC.test(url.pathname) || url.pathname.startsWith('/vendor/')) e.respondWith(staleWhileRevalidate(e));
 });
 
-self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch (_) {} e.waitUntil(self.registration.showNotification(d.title || 'Buzzer', { body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: d.tag || undefined, image: d.image || undefined, data: { url: d.url || '/' } })); });
+self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch (_) {} e.waitUntil(self.registration.showNotification(d.title || 'Buzzer', { body: d.body || '', icon: d.icon || '/icon-192.png', badge: d.badge || '/icon-192.png', tag: d.tag || undefined, renotify: !!d.tag, image: d.image || undefined, data: { url: d.url || '/' } })); });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(clients.matchAll({ type: 'window' }).then(l => { const c = l.find(x => 'focus' in x); return c ? c.focus() : clients.openWindow((e.notification.data && e.notification.data.url) || '/'); })); });

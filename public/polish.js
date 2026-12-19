@@ -56,7 +56,8 @@ function sync(){
  const p=$('#ptPhases');
  if(p){const d=[...p.querySelectorAll(':scope>.done')];if(d.length&&!p.firstElementChild?.matches('.done,.cap')){p.querySelectorAll(':scope>.cap').forEach(c=>c.remove());p.prepend(...d)}}
 }
-new MutationObserver(sync).observe(document.body,{childList:true,subtree:true});sync();
+function readMore(){document.querySelectorAll('.fp2 .fp-stage+.post-text:not([data-rm]),.sp-copy p:not([data-rm])').forEach(p=>{p.dataset.rm=1;if(p.scrollHeight<=p.clientHeight+1)return;const b=document.createElement('button');b.type='button';b.className='rm-btn';b.textContent='Read more';b.onclick=e=>{e.stopPropagation();const o=p.classList.toggle('rm-open');b.textContent=o?'Show less':'Read more'};p.after(b)})}
+new MutationObserver(()=>{sync();readMore()}).observe(document.body,{childList:true,subtree:true});sync();readMore();
 setInterval(()=>{i=(i+1)%ads.length;paint()},5000);
 let last=0;
 addEventListener('scroll',()=>{if($('#authLayer'))last=Date.now();else if(!authed()&&scrollY>250&&Date.now()-last>20000){last=Date.now();authOpen('register')}},{passive:true,capture:true});

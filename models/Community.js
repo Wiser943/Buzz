@@ -6,6 +6,8 @@ const S = new mongoose.Schema({
   sport: { type: String, trim: true, maxlength: 30, default: '' },
   description: { type: String, trim: true, maxlength: 300, default: '' },
   imageUrl: { type: String, default: '' },
+  rewardTier: { type: Number, default: 0 },
+  banned: { type: [mongoose.Schema.Types.ObjectId], default: [] },
   owner: { type: ObjectId, ref: 'User', required: true },
   membersCount: { type: Number, default: 1 }
 }, { timestamps: true });
