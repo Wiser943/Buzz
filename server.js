@@ -1,123 +1,262 @@
-// AdSense defaults (override with ADSENSE_CLIENT / ADSENSE_SLOT in Render)
-process.env.ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || 'ca-pub-5905167884273884';
-process.env.ADSENSE_SLOT = process.env.ADSENSE_SLOT || '6455993369';
 require('dotenv').config();
-const express = require('express');
+
 const path = require('path');
-const { connectDatabase } = require('./config/database');
-const app = express();
+const express = require('express');
+const http = require('http');
+const session = require('express-session');
+const MongoStore = require('connect-mongo');
+const passport = require('passport');
+const { Server } = require('socket.io');
+
+const connectDB = require('./config/db');
+const { attachRedis, redisHealth, closeRedis } = require('./config/redis');
+const mongoose = require('mongoose');
+const configurePassport = require('./config/passport');
+const authRoutes = require('./routes/auth');
+const apiRoutes = require('./routes/api');
+const adminRoutes = require('./routes/admin');
+const socialRoutes = require('./routes/social');
+const tournamentRoutes = require('./routes/tournaments');
+const allconnectRoutes = require('./routes/allconnect');
+const acPhotoRoutes = require('./routes/acphotos');
+const acVoiceRoutes = require('./routes/acvoice');
+const acPoliceRoutes = require('./routes/acpolice');
+const acGistRoutes = require('./routes/acgist');
+const acSocialRoutes = require('./routes/acsocial');
+const acGroupRoutes = require('./routes/acgroups');
+const acJobRoutes = require('./routes/acjobs');
+const acAdRoutes = require('./routes/acads');
+const acItemRoutes = require('./routes/acitems');
+const acPropertyRoutes = require('./routes/acproperties');
+const acInvestRoutes = require('./routes/acinvest');
+const acVenuesRoutes = require('./routes/acvenues');
+const publicAdsRoutes = require('./routes/publicads');
+const acBankRoutes = require('./routes/acbank');
+const acLagosRoutes = require('./routes/aclagos');
+const acCreatorRoutes = require('./routes/accreator');
+const acMusicRoutes = require('./routes/acmusic');
+const acHubRoutes = require('./routes/achub');
+const acStyleRoutes = require('./routes/acstyle');
+const acPushRoutes = require('./routes/acpush');
+const acTransportRoutes = require('./routes/actransport');
+const acGovRoutes = require('./routes/acgov');
+const acGemRoutes = require('./routes/acgem');
+const acPetRoutes = require('./routes/acpet');
+const reportRoutes = require('./routes/reports');
+const developerRoutes = require('./routes/developers');
+const govService = require('./services/govService');
+const initAllConnect = require('./sockets/allconnect');
+const tournamentService = require('./services/tournaments');
+const initSockets = require('./sockets');
+const { loadGameSettings } = require('./config/gameSettings');
+
 const PORT = process.env.PORT || 3000;
-app.disable('x-powered-by');
-app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs in rate limits
-const payments = require('./routes/payments');
-app.post('/api/payments/webhook', payments.webhook); // raw body, must come before express.json()
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: false, limit: '1mb' }));
-// no-cache on html/js/css so a redeploy is picked up immediately (browsers revalidate with ETag)
-if (process.env.UPLOAD_DIR) app.use('/uploads', express.static(process.env.UPLOAD_DIR));
-// icons are served from our own server (the old unpkg CDN link made /admin hang when the CDN was slow or blocked)
-app.use('/', require('./routes/site'));
-app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'lucide', 'dist', 'umd'), { maxAge: '7d' }));
-app.get('/ads.txt', (_req, res) => {
-  const c = require('./services/shell').adsenseClient();
-  if (!c) return res.status(404).type('text/plain').send('ads.txt is not set up. Set ADSENSE_CLIENT in the environment.');
-  res.type('text/plain').send(`google.com, ${c.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n`);
-});
-app.use(express.static(path.join(__dirname, 'public'), { index: false, setHeaders: (res, file) => { if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); } }));
-app.get('/api/health', (_req, res) => {
-  const mongoose = require('mongoose');
-  res.json({ app: 'Buzzer', status: 'running', database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' });
-});
-const rateLimit = require('./middleware/rateLimit');
-app.use('/', require('./routes/share'));
-app.use('/api/account', require('./routes/account'));
-app.use('/api/ai', require('./routes/ai'));
-app.use('/api/tasks', require('./routes/tasks'));
-app.use('/api/points', require('./routes/points'));
-app.use('/api/games', require('./routes/games'));
-app.post(['/api/auth/register', '/api/auth/forgot'], require('./services/turnstile').human);
-app.use('/api/auth', rateLimit({ windowMs: 15 * 60000, max: 40, message: 'Too many attempts. Try again in a few minutes.' }), require('./routes/auth'));
-app.use('/api/stream', require('./routes/stream'));
-app.use('/api/search', rateLimit({ max: 60 }), require('./routes/search'));
-app.use('/api/stories', require('./routes/stories'));
-app.use('/api/music', require('./routes/music'));
-app.use('/api/movies', require('./routes/movies'));
-app.use('/api/communities', require('./routes/communities'));
-app.use('/api/opportunities', require('./routes/opportunities'));
-app.use('/api/payments', payments.router);
-app.use('/api/appeals', require('./routes/appeals'));
-app.use('/api/profile', require('./routes/profile'));
-if (!process.env.IMGBB_API_KEY) console.warn('[uploads] IMGBB_API_KEY is not set: images are saved on local disk and will be lost on redeploy.');
-app.use('/api/posts', require('./routes/posts'));
-app.use('/api/explore', require('./routes/explore'));
-app.use('/api/notifications', require('./routes/notifications'));
-app.use('/api/messages', require('./routes/messages'));
-app.use('/api/sports', require('./routes/matchchat'));
-app.use('/api/sports', require('./routes/sports'));
-app.use('/api/safety', require('./routes/safety'));
-app.use('/api/manage', require('./routes/manage'));
-app.use('/api/admin', require('./routes/admin'));
-app.use('/api/ads', require('./routes/ads'));
-app.use('/api/uploads', require('./routes/uploads'));
-app.use('/api/learn', require('./routes/learn'));
-app.use('/api/labs', require('./routes/labs'));
-app.use('/api/push', require('./routes/push'));
-app.use('/api/news', require('./routes/news'));
-app.use('/api/engage', require('./routes/engage'));
-app.use('/api/leagues', require('./routes/leagues'));
-app.use('/api/apps', require('./routes/appsx'));
-app.use('/api/apps', require('./routes/apps'));
-process.on('unhandledRejection', e => console.error('[unhandledRejection]', e));
-app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ error: 'Unexpected server error.' });
-});
-app.get(['/admn', '/admn/*'], (req, res) => res.redirect(302, req.path.replace(/^\/admn/, '/admin')));
-app.get(['/admin', '/admin/*'], (_req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(__dirname, 'public', 'admin.html')); });
-app.get('/api/*', (_req, res) => res.status(404).json({ error: 'Not found.' }));
-// Anything that looks like a file (old image, wp-login.php, ...) is a real 404; the app shows its friendly 404 page.
-// App pages are client-side routes, so they keep a normal 200 and the app decides when a page does not exist.
-app.get('*', (req, res) => res.status(/\.[a-z0-9]{2,5}$/i.test(req.path) ? 404 : 200).type('html').send(require('./services/shell').indexHtml()));
-if (process.env.MONGODB_URI) {
-  connectDatabase().then(async () => {
-    const emails = (process.env.ADMIN_EMAILS || 'wiser943,wisdomwise419@gmail.com').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
-    await require('./models/User').updateMany({ $or: [{ email: { $in: emails } }, { username: 'wiser943' }] }, { role: 'admin', isVerified: true });
-    const ps = require('./services/paystack.service');
-    setInterval(() => { require('./services/bot').dailyFixtures().catch(e => console.error('[bot]', e.message)); require('./services/levels').sweep().catch(() => {}); require('./services/communityRewards').sweep().catch(() => {}); }, 30 * 60e3).unref();
-    const fx = require('./services/fixtures'); setTimeout(() => fx.sync(true), 8000).unref(); setInterval(() => fx.sync(), 30 * 60e3).unref();
-    // push alerts: 30-minute kickoff reminder
-    const push = require('./services/push'), Match = require('./models/Match');
-    if (push.enabled()) setInterval(async () => {
-      try {
-        const list = await Match.find({ status: 'upcoming', kickoffNotified: { $ne: true }, kickoff: { $gt: new Date(), $lte: new Date(Date.now() + 30 * 60e3) } }).limit(20);
-        for (const m of list) {
-          const r = await Match.updateOne({ _id: m._id, kickoffNotified: { $ne: true } }, { kickoffNotified: true });
-          if (r.modifiedCount) push.notifyTopic('matches', { title: 'Kickoff soon', body: `${m.home} vs ${m.away} starts in about 30 minutes. Predict the score now!`, url: '/sports', tag: 'ko-' + m._id }).catch(() => {});
-        }
-      } catch (e) { console.error('[push] kickoff job:', e.message); }
-    }, 60e3).unref();
-    // live scores every 2 minutes; scheduled mod apps go public when their time comes
-    setInterval(() => fx.syncLive().catch(() => {}), 2 * 60e3).unref();
-    const ModApp = require('./models/ModApp');
-    setInterval(async () => {
-      try {
-        const due = await ModApp.find({ status: 'scheduled', publishAt: { $lte: new Date() } }).limit(20);
-        for (const a of due) {
-          const r = await ModApp.updateOne({ _id: a._id, status: 'scheduled' }, { status: 'published' });
-          if (r.modifiedCount) push.notifyTopic('apps', { title: 'New mod: ' + a.title, body: String((a.modFeatures || [])[0] || a.description || 'Tap to see the details and download.').slice(0, 110), url: '/apps/' + a.slug, tag: 'mod-' + a._id, image: a.logoUrl || undefined }).catch(() => {});
-        }
-      } catch (e) { console.error('[apps] scheduler:', e.message); }
-    }, 60e3).unref();
-    // download-link health check: 2 minutes after start, then daily
-    const lc = require('./services/linkcheck');
-    setTimeout(() => lc.checkAll().catch(() => {}), 120e3).unref();
-    setInterval(() => lc.checkAll().catch(() => {}), 24 * 3600e3).unref();
-    // weekly digest: Sundays 08:00 UTC (once per week, guarded in the database)
-    setInterval(() => { const n = new Date(); if (n.getUTCDay() === 0 && n.getUTCHours() === 8) require('./services/digest').sendWeekly().catch(e => console.error('[digest]', e.message)); }, 30 * 60e3).unref();
-    await ps.expireBadges(); setInterval(() => ps.expireBadges().catch(e => console.error(e.message)), 3600e3).unref();
-  }).catch(err => { console.error('MongoDB connection failed:', err.message); process.exitCode = 1; });
-} else {
-  console.warn('MONGODB_URI is missing. MongoDB-backed endpoints will not work until configured.');
+if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32)) throw new Error('SESSION_SECRET must be at least 32 characters in production.');
+
+async function main() {
+  await connectDB();
+  await loadGameSettings();
+  configurePassport();
+
+  const app = express();
+  const server = http.createServer(app);
+  // Origins allowed to call this API from a browser (only needed when the front end is on another site, e.g. Netlify).
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || process.env.CLIENT_URL || '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  const crossSite = process.env.CROSS_SITE_COOKIES === 'true';   // only for "direct" mode (no Netlify proxy)
+  const io = new Server(server, { cors: { origin: allowedOrigins.length ? allowedOrigins : false, credentials: true } });
+  await attachRedis(io);
+
+  // Render (and most hosts) terminate HTTPS at a proxy. Without this, Express
+  // thinks requests are plain HTTP and refuses to set the Secure session cookie.
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {   // CORS for the separately-hosted front end
+    const o = req.headers.origin;
+    if (o && allowedOrigins.includes(o)) {
+      res.setHeader('Access-Control-Allow-Origin', o);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+    }
+    next();
+  });
+  app.use((req,res,next)=>{ res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('X-Frame-Options','SAMEORIGIN'); res.setHeader('Referrer-Policy','same-origin'); res.setHeader('Permissions-Policy','camera=(self), microphone=(self), geolocation=()'); next(); });
+  app.use('/api/ac/voice', express.json({ limit: '1.4mb' })); // voice notes arrive as base64 JSON
+  app.use('/api/ac/photos', express.json({ limit: '6mb' })); // camera photos arrive as base64 JSON (must come before the global parser)
+  app.use(express.json({ limit: '1.5mb' })); // profile photos come in as base64 JSON
+
+  const sessionMiddleware = session({
+    secret: process.env.SESSION_SECRET || 'dev_secret_change_me',
+    proxy: true, // honour X-Forwarded-Proto (also applies to the Socket.io handshake)
+    resave: false,
+    saveUninitialized: false,
+    store: MongoStore.create({ mongoUrl: process.env.MONGODB_URI }),
+    cookie: { maxAge: 1000 * 60 * 60 * 24 * 7, httpOnly: true, sameSite: crossSite ? 'none' : 'lax', secure: crossSite ? true : (process.env.NODE_ENV === 'production' ? 'auto' : false) } // 7 days
+  });
+  app.use(sessionMiddleware);
+
+  app.use(passport.initialize());
+  app.use(passport.session());
+
+  // Lets the browser's Socket.io connection authenticate without a cookie (see utils/socketToken.js)
+  app.get('/api/socket-token', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!(req.isAuthenticated && req.isAuthenticated()) || !req.user) return res.status(401).json({ message: 'Not signed in' });
+    res.json({ token: require('./utils/socketToken').sign(req.user.id) });
+  });
+
+  app.use('/auth', authRoutes);
+  app.use('/api', apiRoutes);
+  app.use('/api/reports', reportRoutes);
+  app.use('/api/developers', developerRoutes);
+  app.use('/admin-api', adminRoutes);
+  app.use('/api/social', socialRoutes);
+  app.use('/api/tournaments', tournamentRoutes);
+  app.use('/api/ac/voice', acVoiceRoutes);
+  app.use('/api/ac/photos', acPhotoRoutes);
+  app.use('/api/ac/police', acPoliceRoutes);
+  app.use('/api/ac/gist', acGistRoutes);
+  app.use('/api/ac/groups', acGroupRoutes);
+  app.use('/api/ac/jobs', acJobRoutes);
+  app.use('/api/ac/ads', acAdRoutes);
+  app.use('/api/ac/items', acItemRoutes);
+  app.use('/api/ac/properties', acPropertyRoutes);
+  app.use('/api/ac/invest', acInvestRoutes);
+  app.use('/api/ac/transport', acTransportRoutes);
+  app.use('/api/ac/gem', acGemRoutes);      // Daily gem hunt
+  app.use('/api/ac/pet', acPetRoutes);      // Pet app: needs, shop, clothes, mini-games (all paid from the main balance)
+  app.use('/api/ac/gov', acGovRoutes);          // State House: elections, announcements, policies
+  app.use('/api/ac/venues', acVenuesRoutes);
+  app.use('/api/public', publicAdsRoutes);   // no login: prices + live numbers for /advertise and /stats
+  app.use('/api/ac', allconnectRoutes);
+  app.use('/api/ac', acSocialRoutes);
+  app.use('/api/ac/lagos', acLagosRoutes);
+  app.use('/api/ac/creator', acCreatorRoutes);
+  app.use('/api/ac/bank', acBankRoutes);   // AllConnect platform state (same login as GameHub)
+  app.use('/api/ac/music', acMusicRoutes);
+  app.use('/api/ac/public', acHubRoutes.pub);   // no login: public status + account recovery
+  app.use('/api/ac/style', acStyleRoutes);
+  app.use('/api/ac/hub', acHubRoutes);          // onboarding, missions, news, votes, result cards
+  app.use('/api/ac/push', acPushRoutes);
+  app.get('/health', (req,res) => res.json({ ok: true, service: 'allconnect', time: new Date().toISOString() }));
+  // Readiness: only "ready" when MongoDB is connected (and Redis too, when it is configured).
+  app.get('/ready', async (req, res) => {
+    const db = mongoose.connection.readyState === 1, redis = await redisHealth();
+    const ok = db && (!redis.configured || redis.ok);
+    res.status(ok ? 200 : 503).json({ ok, db, redis, time: new Date().toISOString() });
+  });
+  app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
+
+  // Lagos Run: a standalone full-screen app (own folder, own service-worker scope, own manifest).
+  // Its leaderboard/account API is not part of AllConnect, so it answers "offline" and the game runs in guest mode.
+  app.use('/lagosrun/api', (req, res) => res.status(503).json({ ok: false, error: 'offline' }));
+  app.get(['/lagosrun', '/lagosrun/'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'lagosrun', 'index.html')));
+
+  app.use('/assets', express.static(path.join(__dirname, 'assets')));
+  app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+
+  // Marketing landing at /. The life-sim is /play. GameHub stays at /gamehub.
+  // Old GameHub invite/share links (/?code=..., ?spectate=..., ?h=..., ?by=...) still open GameHub directly.
+  const GAMEHUB = path.join(__dirname, 'public', 'index.html');
+  const LANDING = path.join(__dirname, 'public', 'landing.html');
+  const ALLCONNECT = path.join(__dirname, 'public', 'allconnect', 'index.html');
+  app.get('/', (req, res) => {
+    const q = req.query || {};
+    if (q.code || q.spectate || q.h || q.by) return res.sendFile(GAMEHUB);
+    res.sendFile(LANDING);
+  });
+  // /play is a single-page app: /play/home, /play/map, /play/buy, /play/phone, /play/phone/bank ... all serve the same shell and the client router picks the screen.
+  app.get(['/play', '/play/', '/play/*'], (req, res) => res.sendFile(ALLCONNECT));
+  app.get('/gamehub', (req, res) => res.sendFile(GAMEHUB));
+  app.get('/advertise', (req, res) => res.sendFile(path.join(__dirname, 'public', 'advertise.html')));
+  app.get('/status', (req, res) => res.sendFile(path.join(__dirname, 'public', 'status.html')));
+  app.get('/stats', (req, res) => res.sendFile(path.join(__dirname, 'public', 'stats.html')));
+  app.get('/report', (req, res) => res.sendFile(path.join(__dirname, 'public', 'report.html')));
+  app.get('/developers', (req, res) => res.sendFile(path.join(__dirname, 'public', 'developers.html')));
+
+  // GameHub's own client-side routes (/lobby, /shop, /friends ...) fall through to GameHub
+  app.get('*', (req, res) => res.sendFile(GAMEHUB));
+
+  // Central error handler. Without this, any error passed to next(err) (e.g.
+  // a DB error inside the Google OAuth verify callback) falls through to
+  // Express's default handler and shows a bare "Internal Server Error" page
+  // with no useful info. This logs the real error server-side and gives the
+  // client something sane back.
+  app.use((err, req, res, next) => {
+    // Keep the full diagnostic on the server, but return safe, actionable errors
+    // for common database/model failures instead of masking every failure as the
+    // same generic 500. Never expose raw database messages to players.
+    console.error('[error]', req.method, req.originalUrl, err);
+    if (res.headersSent) return next(err);
+    if (req.path.startsWith('/auth/google')) {
+      return res.redirect((process.env.CLIENT_URL || '') + '/play?auth_error=1');
+    }
+
+    const name = String(err && err.name || '');
+    const code = err && err.code;
+    if (code === 11000) {
+      return res.status(409).json({ message: 'That record already exists. Refresh and try again.' });
+    }
+    if (name === 'ValidationError') {
+      return res.status(400).json({ message: 'Some information is missing or invalid. Check your entries and try again.' });
+    }
+    if (name === 'CastError') {
+      return res.status(400).json({ message: 'That item or player could not be found. Refresh and try again.' });
+    }
+    if (name === 'MongooseServerSelectionError' || name === 'MongoNetworkError' || name === 'MongoServerSelectionError') {
+      return res.status(503).json({ message: 'The game database is temporarily unavailable. Please wait a moment and try again.' });
+    }
+    res.status(500).json({ message: 'This action could not be completed. Please try again. If it keeps happening, contact support.' });
+  });
+
+  initSockets(io, sessionMiddleware);
+  app.set('io', io);
+  initAllConnect(io);
+  require('./utils/economy').setIO(io);   // lets every wallet change update open screens live
+
+  /* announce each new city event once (the first server instance to claim the 12-hour window posts it) */
+  const ACSetting = require('./models/ACSetting'), LAGOS = require('./utils/aclagos'), { notify: ncity } = require('./utils/acnotify');
+  const cityTick = async () => {
+    const ev = LAGOS.currentEvent(); if (ev.id === 'calm') return;
+    try { await ACSetting.findOneAndUpdate({ _id: 'cityEvent', 'value.windowKey': { $ne: ev.windowKey } }, { $set: { value: { windowKey: ev.windowKey, id: ev.id } } }, { upsert: true }); }
+    catch (e) { return; }   // duplicate key = somebody else already announced this window
+    ncity(io, null, { icon: ev.icon, text: `${ev.title}: ${ev.pidgin} ${ev.text}`, kind: 'info' }).catch(() => {});
+  };
+  setTimeout(() => cityTick().catch(() => {}), 20000).unref(); setInterval(() => cityTick().catch(() => {}), 5 * 60 * 1000).unref();
+  /* State House: policies change prices, so the active ones are loaded before the first request and refreshed every 30 s
+     (this tick also closes the campaign, counts the votes and announces winners; each step is claimed once across instances) */
+  require('./utils/aclagos').setMultHook(require('./utils/acgov').applyPolicies);
+  await govService.refreshOffices().catch((e) => console.error('[gov load]', e.message));
+  setTimeout(() => govService.tick(io).catch((e) => console.error('[gov tick]', e.message)), 15000).unref();
+  setInterval(() => govService.tick(io).catch((e) => console.error('[gov tick]', e.message)), 30 * 1000).unref();
+  /* pets: hungry / ill alerts for owners who are away (every 10 minutes; each pet is claimed once across instances) */
+  const petAlerts = require('./services/petalerts');
+  setTimeout(() => petAlerts.tick(io).catch((e) => console.error('[pet alerts]', e.message)), 60000).unref();
+  setInterval(() => petAlerts.tick(io).catch((e) => console.error('[pet alerts]', e.message)), 10 * 60 * 1000).unref();
+  setInterval(() => tournamentService.tick().catch((e) => console.error('[tournament tick]', e.message)), 30 * 1000).unref();
+  server.listen(PORT, () => {
+    console.log(`[server] AllConnect running on http://localhost:${PORT}`);
+  });
+
+  // Graceful shutdown: stop accepting connections, close sockets, then the databases.
+  let closing = false;
+  const shutdown = async (sig) => {
+    if (closing) return; closing = true;
+    console.log(`[server] ${sig} received, shutting down`);
+    const force = setTimeout(() => process.exit(1), 10000); force.unref();
+    try { io.close(); } catch {}
+    await new Promise((r) => server.close(() => r()));
+    await closeRedis();
+    try { await mongoose.disconnect(); } catch {}
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
-{ const m = require('./services/storage').mode(); if (m === 'ephemeral') console.warn('[storage] Uploads are saved on this server\'s disk and will be LOST on every redeploy. Set S3_* variables (Cloudflare R2 / Backblaze) or mount a disk and set UPLOAD_DIR.'); else console.log('[storage] uploads mode: ' + m); }
-app.listen(PORT, () => console.log(`Buzzer is running at http://localhost:${PORT}`));
+
+main().catch((err) => {
+  console.error('[server] failed to start:', err);
+  process.exit(1);
+});
