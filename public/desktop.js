@@ -20,6 +20,13 @@
     try { window.refreshIcons && refreshIcons(); } catch (_) { }
   }
 
+  /* ---------- Create button gets the square-plus icon ---------- */
+  const cb = $('#createBtn'); if (cb && !cb.dataset.ico) { cb.dataset.ico = '1'; cb.innerHTML = '<i data-lucide="square-plus"></i><span>Create</span>'; try { window.refreshIcons && refreshIcons(); } catch (_) { } }
+
+  /* ---------- composer: tools appear once the box is focused or has content ---------- */
+  document.addEventListener('focusin', e => { const c = e.target.closest && e.target.closest('.post-composer'); if (c) c.classList.add('open'); });
+  document.addEventListener('click', e => { document.querySelectorAll('.post-composer.open').forEach(c => { if (c.contains(e.target)) return; const t = c.querySelector('#postText'), pv = c.querySelector('#mediaPreview'); if (!(t && t.value.trim()) && !(pv && pv.children.length)) c.classList.remove('open'); }); });
+
   /* ---------- Get App (top bar) ---------- */
   const inApp = matchMedia('(display-mode: standalone)').matches || /[?&]source=twa\b/.test(location.search) || localStorage.getItem('buzzerApp') === '1' || (document.referrer || '').startsWith('android-app://');
   document.body.classList.toggle('in-app', inApp);
@@ -64,11 +71,11 @@
     old.parentNode.insertBefore(sec, old);
     const body = sec.querySelector('#sideNews'); let closed = false;
     sec.querySelector('#sideNewsHead').onclick = () => { closed = !closed; body.style.display = closed ? 'none' : ''; sec.classList.toggle('closed', closed); };
-    const COLORS = ['#f71948', '#f7b943', '#ff4f9a'];
+    const COLORS = ['#18d978', '#18d978', '#9da5a2'];
     const load = async () => {
       try {
         const d = await api('/api/news'), items = (d.items || []).slice(0, 3);
-        body.innerHTML = items.length ? items.map((n, i) => `<a class="side-news-i" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer"><small style="color:${COLORS[i % 3]}">${esc((n.source || 'News').toUpperCase())}</small><strong>${esc(n.title)}</strong></a>`).join('') : '<small class="muted">No headlines right now.</small>';
+        body.innerHTML = items.length ? items.map((n, i) => `<a class="side-news-i" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer"><small style="color:${COLORS[i % 3]}"><span>${esc((n.source || 'News').toUpperCase())}</span><i data-lucide="newspaper" class="sn-badge"></i></small><strong>${esc(n.title)}</strong></a>`).join('') : '<small class="muted">No headlines right now.</small>'; try { refreshIcons(); } catch (_) { }
       } catch (_) { body.innerHTML = '<small class="muted">News unavailable.</small>'; }
     };
     load(); setInterval(() => { if (document.visibilityState === 'visible') load(); }, 15 * 60e3);
