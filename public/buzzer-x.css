@@ -1,0 +1,30 @@
+.xfilter,.xintro,.xst{display:none}
+.xday{align-self:center;color:#71767b;font-size:13px;margin:12px 0 4px}
+.xdrop{position:fixed;z-index:120;width:340px;max-height:430px;display:flex;flex-direction:column;background:#0e0f10;color:#fff;border:1px solid #23272a;border-radius:14px;box-shadow:0 12px 40px #000b;padding:6px}
+.xdrop h3{margin:8px 10px;font-size:17px}.xbody{overflow:auto;min-height:60px}.xbody p{color:#71767b;padding:0 10px}
+.xrow,.xall{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;color:inherit;text-align:left;padding:9px 10px;border-radius:10px;font:inherit;cursor:pointer}
+.xrow:hover,.xall:hover{background:#1c1f23}.xrow>span{flex:1;min-width:0}.xrow small{display:block;color:#71767b;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.xdot{width:9px;height:9px;border-radius:50%;background:#1d9bf0;flex:none}.xall{justify-content:center;color:#1d9bf0;font-weight:700}
+@media (max-width:900px){
+ body[data-xv=messages] .ib-chips{display:none}
+ body[data-xv=messages] .ib-chips.xopen{display:flex;flex-direction:column;position:absolute;right:12px;top:56px;z-index:40;width:190px;background:#16181c;border:1px solid #2f3336;border-radius:18px;padding:8px}
+ body[data-xv=messages] .xfilter{display:block;border:1px solid #2f3336;border-radius:99px;background:none;color:#fff;font-weight:700;padding:8px 14px}
+ body[data-xv=messages] #newChat{position:fixed;right:18px;bottom:calc(86px + env(safe-area-inset-bottom,0px));width:58px;height:58px;background:#1d9bf0;color:#fff;z-index:36}
+ body:is([data-xv=messages],[data-xv=chat],[data-xv=groupChat]) #fab{display:none!important}
+ body[data-xv=messages] .cv{border:0}body[data-xv=messages] .ib-search{border-radius:99px;justify-content:center}
+ body:is([data-xv=chat],[data-xv=groupChat]) #main .sub-head{display:grid;grid-template-columns:44px 1fr 44px;justify-items:center;row-gap:0;position:sticky;top:0}
+ body:is([data-xv=chat],[data-xv=groupChat]) .sub-head #back{grid-column:1;grid-row:1;border:1px solid #2f3336;background:#000}
+ body:is([data-xv=chat],[data-xv=groupChat]) .sub-head .ph-av{grid-column:2;grid-row:1}
+ body:is([data-xv=chat],[data-xv=groupChat]) .sub-head .ph-name{grid-column:2;grid-row:2;margin-top:-4px;padding:5px 16px;border:1px solid #2f3336;border-radius:99px;background:#000;text-align:center;z-index:1}
+ body[data-xv=chat] .sub-head .ph-name small{display:none}
+ body[data-xv=chat] .xintro{display:flex;flex-direction:column;align-items:center;gap:8px;margin:28px 0 16px}
+ .xintro button{border:0;border-radius:99px;background:#3e4e5a;color:#fff;font-weight:700;padding:11px 24px}
+ body:is([data-xv=chat],[data-xv=groupChat]) .bub{border-radius:24px;padding:11px 18px}
+ body[data-xv=chat] .bub.me{background:#1d9bf0;color:#fff}
+ body[data-xv=chat] .bub>small{display:none}
+ body[data-xv=chat] .xst{display:block;align-self:flex-end;font-size:12px;color:#71767b;padding-right:12px}
+ body:is([data-xv=chat],[data-xv=groupChat]) .chat-bar input{border:1px solid #2f3336;border-radius:99px;background:#000}
+ body:is([data-xv=chat],[data-xv=groupChat]) .chat-bar button{background:#1d9bf0;color:#fff;border-radius:50%}
+ #rx{left:8px!important;right:8px;transform:none!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;flex-wrap:wrap;justify-content:space-around;white-space:normal!important;background:#161616!important;padding:14px!important}
+ #rx button{font-size:28px!important}#rx button[data-a]{flex-basis:100%;text-align:left;font-size:17px!important;padding:12px}
+}
