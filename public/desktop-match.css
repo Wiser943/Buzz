@@ -1,0 +1,91 @@
+/* Desktop layout matched to the reference screenshot (>= 901px only; mobile untouched).
+   Remove the .nav-more rule below to bring back the "More" dropdown. */
+@media (min-width: 901px) {
+  :root { --cl: 0px; --sbw: 230px; --rbw: 326px; --tb: 46px; }
+
+  /* ---------- top bar ---------- */
+  body .topbar { height: var(--tb); padding: 0 17px 0 32px !important; gap: 8px; background: #000 !important; border-bottom: 1px solid #2f3336 !important; }
+  body .topbar .brand { width: 264px; flex: none; margin: 0; }
+  body .topbar #mSearch, body .topbar .getapp-btn { display: none !important; }
+  body .topbar .karma-pill { margin: 0; height: 34px; padding: 0 14px 0 4px; gap: 8px; border-radius: 999px; background: #16181c; border: 1px solid #2f3336; font-size: 12px; }
+  body .topbar .karma-pill [data-lucide] { width: 26px; height: 26px; padding: 6px; border-radius: 50%; background: #f71948; color: #fff; }
+  body .topbar .karma-pill b { font-size: 13px; font-weight: 800; color: #f5f7f6; }
+  body .topbar .karma-pill span { font-size: 12px; font-weight: 800; color: #f5f7f6; }
+  body .topbar .top-search { flex: 0 1 552px; max-width: 552px; height: 34px; margin: 0; flex-direction: row-reverse; justify-content: space-between; padding: 0 14px 0 18px; background: #16181c; border: 1px solid #2f3336; border-radius: 20px; }
+  body .topbar .top-search input { color: #f5f7f6; }
+  body .topbar .top-actions { margin-left: auto; gap: 6px; align-items: center; }
+  body .topbar .create-btn { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; background: none; font-size: 14px; font-weight: 600; color: #f5f7f6; }
+  body .topbar .create-btn [data-lucide] { width: 18px; height: 18px; }
+  body .topbar .top-actions .icon-btn { width: 36px; height: 36px; background: none; border: 0; }
+  body .topbar .profile-mini { width: 30px; height: 30px; }
+
+  /* ---------- left column ---------- */
+  body .sidebar { left: 0; width: var(--sbw); padding: 8px 8px 24px; border-right: 1px solid #2f3336; }
+  body .sidebar .nav-more { display: none !important; }
+  body .sidebar .nav-item { height: 36px; gap: 12px; padding: 0 10px; font-size: 16px; font-weight: 500; border-radius: 8px; }
+  body .sidebar .nav-item.active { background: #1f2325; }
+  .sidebar .news-new { margin-top: 10px; padding-top: 10px; border-top: 1px solid #2f3336; }
+  .sidebar .news-new .section-label { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #9da5a2; cursor: pointer; }
+  .side-news-i { padding: 8px 10px !important; }
+  .side-news-i small { display: flex !important; justify-content: space-between; align-items: center; font-size: 11px !important; letter-spacing: 1px !important; margin-bottom: 3px !important; }
+  .side-news-i .sn-badge { width: 14px; height: 14px; flex: none; color: inherit; }
+  .side-news-i strong { font-size: 15px !important; font-weight: 700; line-height: 1.3 !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* ---------- centre column ---------- */
+  body .main-content { margin-left: var(--sbw); margin-right: var(--rbw); }
+  body .main-content > * { max-width: 572px; }
+  body[data-view=home] .opportunity-banner,
+  body[data-view=home] .highlight-strip,
+  body[data-view=home] .block-heading,
+  body[data-view=home] .main-content > :has(> .ci-ico) { display: none !important; }
+
+  body .main-content > .stories-row { display: flex; align-items: flex-start; gap: 14px; padding: 10px 0 14px; }
+  .stories-row .story-list { order: -1; flex: none; gap: 14px; padding: 0; overflow: visible; }
+  .stories-row .story-it { width: 72px; }
+  .stories-row .story-it .story-avatar { width: 72px; height: 72px; border-radius: 16px; box-shadow: none; border: 2px solid #3658ff; padding: 2px; }
+  .stories-row .story-it .story-avatar.seen { border-color: #3a3f42; }
+  .stories-row .story-it .story-avatar .av { border-radius: 12px; }
+  .stories-row:has(.story-list) .story-me { border-left: 1px solid #2f3336; padding-left: 14px; width: auto; }
+  .stories-row .story-me .story-avatar { width: 62px; height: 62px; margin: 0 auto 6px; }
+  .stories-row .story-me .s-add { right: -2px; bottom: -2px; width: 22px; height: 22px; background: #fff; color: #000; border: 2px solid #000; font-weight: 800; }
+  .stories-row .story-card { align-self: stretch; min-height: 78px; justify-content: center; background: linear-gradient(110deg, #0d1f18 0%, #14181a 55%, #2a1018 100%); border-radius: 14px; }
+
+  body[data-view=home] .main-content > .post-composer { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: center; padding: 6px 0 16px; background: none; border: 0; }
+  .post-composer .composer-avatar { width: 36px; height: 36px; }
+  .post-composer input#postText { height: 38px; background: #0f1113; border: 1px solid #2f3336; border-radius: 20px; padding: 0 16px; }
+  .post-composer .composer-tools, .post-composer .composer-footer { display: none; grid-column: 1 / -1; }
+  .post-composer.open .composer-tools, .post-composer.open .composer-footer { display: flex; }
+
+  /* ---------- right column ---------- */
+  body .rightbar { right: 0; width: var(--rbw); padding: 0 14px 40px; border-left: 1px solid #2f3336; }
+  .rightbar .rb-card { padding: 16px 0; border-bottom: 1px solid #2f3336; }
+  .rightbar .rb-card:last-child { border-bottom: 0; }
+  .rightbar .rb-h { font-size: 11px; letter-spacing: 1.6px; font-weight: 700; color: #9da5a2; margin-bottom: 12px; }
+  .rb-arena { cursor: pointer; }
+  .rb-live { display: inline-block; margin-bottom: 12px; padding: 4px 12px; border-radius: 999px; background: #2a2d2f; font-size: 11px; font-weight: 700; color: #f5f7f6; }
+  .rb-arena strong { display: block; font-size: 16px; line-height: 1.3; font-weight: 700; }
+  .rb-gamecard { position: relative; height: 163px; border-radius: 14px; overflow: hidden; cursor: pointer; background: linear-gradient(170deg, #4bb8f5 0%, #9be0ff 55%, #b6ec7b 100%); display: grid; place-items: center; }
+  .rb-gamecard .rb-gart [data-lucide] { width: 64px; height: 64px; color: rgba(255,255,255,.85); }
+  .rb-gbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 24px 12px 10px; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+  .rb-gbar .rb-gi { width: 30px; height: 30px; border-radius: 8px; }
+  .rb-gbar .rb-gi [data-lucide] { width: 16px; height: 16px; }
+  .rb-gbar > div { flex: 1; min-width: 0; } .rb-gbar b { font-size: 15px; color: #fff; } .rb-gbar small { display: block; font-size: 11px; color: #d6dcd9; }
+  .rb-gbar .rb-red { padding: 7px 20px; }
+  .rb-earn { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding: 16px; min-height: 90px; border-radius: 14px; cursor: pointer; background: linear-gradient(120deg, #0e1f18, #13261d 60%, #0c0c0c); border: 1px solid #1d2a24; }
+  .rb-earn b { display: block; font-size: 15px; } .rb-earn small { display: block; margin-top: 2px; color: #9da5a2; font-size: 12px; }
+  .rb-earn .rb-view { margin-top: 10px; padding: 6px 14px; border: 1px solid #33403a; border-radius: 8px; background: #1b2420; color: #fff; font-size: 12px; font-weight: 700; }
+  .rb-earn .rb-eart [data-lucide] { width: 44px; height: 44px; color: #18d978; }
+  .rightbar .rb-user { padding: 10px 0; gap: 12px; }
+  .rightbar .rb-un b { font-size: 15px; } .rightbar .rb-un small { font-size: 13px; }
+  .rightbar .rb-red { padding: 8px 18px; border-radius: 8px; font-size: 13px; background: #f0143f; }
+  .rightbar .rb-red.on { background: #1b1e21; }
+
+  /* top-bar buttons: plain icons, no boxes */
+  body .topbar .create-btn, body .topbar .top-actions .icon-btn { background: none !important; border: 0 !important; box-shadow: none !important; }
+  body .topbar .create-btn { width: auto !important; flex-direction: row !important; }
+  /* "+" badge sits on the avatar corner */
+  .stories-row .story-me .story-avatar { position: relative; }
+  .stories-row .story-me .story-avatar > .s-add { position: absolute !important; right: -2px; bottom: -2px; }
+  /* sponsored slot flows below the follow list instead of covering it */
+  body #rightbar .promo-slides { position: static; border-radius: 14px; margin: 14px 0 0; }
+}
