@@ -36,6 +36,7 @@ async function fillSide() {
 /* resources (left sidebar) */
 const on = (id, f) => byId(id)?.addEventListener('click', f);
 on('resHelp', () => window.openHelp ? openHelp() : render('settings')); on('resGuide', () => window.openGuide && openGuide()); on('resAds', () => render('ads'));
+document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => render(b.dataset.page)));
 on('resTerms', () => render('terms')); on('resPriv', () => render('privacy')); document.querySelector('#sideAd button')?.addEventListener('click', () => render('ads'));
 
 /* refresh the panels at start, after login/logout, and on window resize across the desktop breakpoint */

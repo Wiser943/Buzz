@@ -56,8 +56,10 @@
 
   /* remember message times so day separators and Sent/Seen can be drawn */
   const seen = new Map(), baseApi = api;
+  let peer = null;
   api = async function (url, ...rest) {
     const d = await baseApi(url, ...rest);
+    if (/^\/api\/messages\/with\//.test(url) && d && d.user) peer = d;
     if (/^\/api\/messages\/(with|groups)\//.test(url) && d && d.messages) d.messages.forEach(m => seen.set(String(m._id), m));
     return d;
   };
@@ -94,7 +96,7 @@
     if (!log.querySelector('.xintro')) {
       const i = add('xintro', ''), av = document.querySelector('#chHead .ph-av');
       if (!av) return;
-      i.innerHTML = av.innerHTML + `<b>${name.innerHTML}</b><button>View profile</button>`;
+      i.innerHTML = av.innerHTML + `<b>${name.innerHTML}</b>${peer?.user.createdAt ? `<small>Joined ${new Date(peer.user.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}<br>${Number(peer.followers || 0).toLocaleString()} Followers</small>` : ''}<button>View profile</button>`;
       i.querySelector('button').onclick = () => render('user', window.__chat);
       log.prepend(i); refreshIcons();
     }

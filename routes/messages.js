@@ -12,7 +12,7 @@ const mongoose = require('mongoose');
 router.use(auth);
 const card = 'username displayName avatarUrl isVerified';
 const keyOf = (a, b) => [String(a), String(b)].sort().join(':');
-const REACTS = ['👍', '❤️', '😂', '🔥', '🎉', '😮', '😢', '👎'];
+const REACTS = ['👍', '🎉', '🔥', '🤠', '💯', '🤔', '😭', '❤️', '😂', '👎', '😢', '😮', '🙏', '👏', '😍', '🤣', '😡', '👀', '✅'];
 // Strip a deleted-for-all message down to a placeholder, and drop anything deleted-for-me for this viewer.
 function visible(messages, me) {
   return messages.filter(m => !m.deletedFor?.some(id => String(id) === String(me))).map(m => {
@@ -120,14 +120,14 @@ router.get('/conversations', async (req, res, next) => {
 });
 router.get('/with/:username', async (req, res, next) => {
   try {
-    const other = await User.findOne({ username: String(req.params.username).toLowerCase() }).select(card);
+    const other = await User.findOne({ username: String(req.params.username).toLowerCase() }).select(card + ' createdAt');
     if (!other) return res.status(404).json({ error: 'User not found.' });
     const conv = await Conversation.findOne({ key: keyOf(req.user._id, other._id) });
     const q = { conversation: conv?._id };
     if (req.query.after && !isNaN(Date.parse(req.query.after))) q.createdAt = { $gt: new Date(req.query.after) };
     const messages = conv ? await Message.find(q).sort({ createdAt: 1 }).limit(200) : [];
     if (conv) await Message.updateMany({ conversation: conv._id, sender: other._id, read: false }, { read: true });
-    res.json({ user: other, messages: visible(messages, req.user._id), pinnedMessage: conv ? await findPinned(conv._id) : null, canMessage: await canMessage(req.user._id, other._id) });
+    res.json({ user: other, followers: await Follow.countDocuments({ following: other._id }), messages: visible(messages, req.user._id), pinnedMessage: conv ? await findPinned(conv._id) : null, canMessage: await canMessage(req.user._id, other._id) });
   } catch (e) { next(e); }
 });
 // A text message needs text; a voice note needs an uploaded audioUrl (from POST /api/uploads/audio) and its duration in seconds.

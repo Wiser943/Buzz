@@ -98,3 +98,35 @@
   .ib-chips.xopen .ib-divider{display:block;height:1px;background:#26292c;margin:6px 4px}
 }
 @media(min-width:901px){.ib-divider{display:none}}
+
+/* composer card, voice recorder */
+.chat-box{flex:1;min-width:0;border:1px solid #2f3336;border-radius:28px;overflow:hidden}
+.chat-box .chat-input-wrap{border:0;border-radius:0;align-items:flex-end;padding:4px 6px 4px 16px}
+.chat-input-wrap textarea{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;resize:none;padding:10px 0;line-height:1.35;max-height:150px}
+.chat-row,.chat-bar-row{align-items:flex-end}
+.chat-plus,.rec-trash{width:44px!important;height:44px!important;border:1px solid #2f3336;border-radius:50%;background:#000;color:#fff;display:grid;place-items:center;flex:none}
+.chat-send{background:#1d9bf0!important;color:#fff!important;border-radius:50%}
+.chat-box .reply-bar{margin:0;border:0;background:none;padding:12px 12px 4px}
+.chat-box .reply-bar[hidden],.edit-bar[hidden]{display:none}
+.rp-ico{width:42px;height:42px;border-radius:12px;background:#222427;display:grid;place-items:center;flex:none;color:#9aa0a3}
+.chat-box .reply-bar-in b{color:#fff;font-size:13px}
+.edit-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #2f3336;font-size:13px;color:#cfd3d6}
+.edit-bar span{flex:1}.edit-bar [data-lucide]{width:18px;height:18px}
+.rec-bar{display:flex;align-items:center;gap:10px}.rec-bar[hidden]{display:none}
+.rec-pill{flex:1;min-width:0;height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;border:1px solid #2f3336;border-radius:99px;overflow:hidden}
+.rec-pill .rec-wave{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:2px;overflow:hidden}
+.rec-send{width:44px!important;height:44px!important;border-radius:50%;background:#1d9bf0!important;color:#fff!important;display:grid;place-items:center;flex:none}
+.rec-send[hidden],.rec-play[hidden]{display:none}
+.xintro>small{text-align:center;color:#71767b;font-size:14px;line-height:1.7}
+/* message menu */
+.bz-sheet .msgm .react-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;justify-items:center;border:0;padding:6px 0 14px}
+.bz-sheet .msgm .react-pick,.react-more{width:44px;height:44px;padding:0;border-radius:50%;background:#2a2a2a;font-size:24px;color:#fff;display:grid;place-items:center}
+.bz-sheet .msgm .react-pick.xtra,.msgm .react-row.all .react-more{display:none}
+.bz-sheet .msgm .react-row.all .react-pick.xtra{display:grid}
+.bz-sheet .msgm .sh-group{background:none;padding:0;margin:0}
+.bz-sheet.pop .msgm .react-pick,.bz-sheet.pop .react-more{width:32px;height:32px;font-size:18px}
+@media(max-width:900px){
+ .bz-sheet .msgm .sh-item{padding:14px 6px;gap:20px;border:0}
+ body[data-view=messages] .ib-chips [data-f=requests]{border-top:1px solid #2f3336}
+ body[data-xv=chat] .toast{top:12px;bottom:auto}
+}

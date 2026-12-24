@@ -53,15 +53,6 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const authed = () => document.body.classList.contains('authed');
 
-  /* "Settings & more" lives in the More dropdown now that the grid icon is hidden on desktop */
-  const box = $('.nav-more-list');
-  if (box && !$('#navSettingsMore')) {
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'navSettingsMore'; b.className = 'nav-item';
-    b.innerHTML = '<i data-lucide="settings"></i><span>Settings &amp; more</span>';
-    b.onclick = () => { const m = $('#moreBtn'); m ? m.click() : (typeof render === 'function' && render('settings')); };
-    box.appendChild(b); try { refreshIcons(); } catch (_) { }
-  }
-
   /* Latest News replaces "Trending now" in the desktop sidebar */
   const old = $('#sideTrend') && $('#sideTrend').closest('.sidebar-section');
   if (old && !$('#sideNews')) {

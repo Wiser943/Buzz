@@ -2,7 +2,8 @@
    Bubbles, long-press / right-click action sheet, voice notes, replies, pin, edit, delete, forward, select mode. */
 (() => {
   'use strict';
-  const REACTS = ['👍', '❤️', '😂', '🔥', '🎉', '😮', '😢', '👎'];
+  const REACTS = ['👍', '🎉', '🔥', '🤠', '💯', '🤔', '😭', '❤️', '😂', '👎', '😢'];
+  const MORE = ['😮', '🙏', '👏', '😍', '🤣', '😡', '👀', '✅'];
   const fmtDur = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const randBars = n => Array.from({ length: n }, () => 5 + Math.round(Math.random() * 18));
   const waveCache = new Map();
@@ -117,11 +118,11 @@
     const removed = !!m.deletedForAll, mine = String(m.sender?._id ?? m.sender) === String(ctx.me);
     const canEdit = mine && (m.kind || 'text') === 'text' && !removed;
     const canCopy = (m.kind || 'text') === 'text' && !removed;
-    const reactsRow = !removed ? `<div class="react-row">${REACTS.map(e => `<button class="react-pick" data-e="${e}">${e}</button>`).join('')}</div>` : '';
+    const reactsRow = !removed ? `<div class="react-row">${REACTS.map(e => `<button class="react-pick" data-e="${e}">${e}</button>`).join('')}<button class="react-more" aria-label="More reactions">${ico('plus')}</button>${MORE.map(e => `<button class="react-pick xtra" data-e="${e}">${e}</button>`).join('')}</div>` : '';
     const mid = [
       !removed ? item('rmReply', 'reply', 'Reply') : '',
       !removed ? item('rmFwd', 'forward', 'Forward') : '',
-      !removed ? item('rmPin', 'pin', m.pinned ? 'Unpin message' : 'Pin message') : '',
+      !removed ? item('rmPin', 'pin', m.pinned ? 'Unpin' : 'Pin') : '',
       canEdit ? item('rmEdit', 'pencil', 'Edit message') : '',
       canCopy ? item('rmCopy', 'copy', 'Copy') : '',
       item('rmInfo', 'info', 'Info'),
@@ -129,9 +130,10 @@
     ].filter(Boolean).join('');
     const danger = [
       item('rmDelMe', 'trash-2', 'Delete for me', 1),
-      mine && !removed ? item('rmDelAll', 'trash-2', 'Delete for everyone', 1) : ''
+      mine && !removed ? item('rmDelAll', 'trash-2', 'Delete for all', 1) : ''
     ].filter(Boolean).join('');
-    sheet(`${reactsRow}<div class="sh-group">${mid}</div><div class="sh-group">${danger}</div>`);
+    sheet(`<div class="msgm">${reactsRow}<div class="sh-group">${mid}${danger}</div></div>`);
+    $('.react-more')?.addEventListener('click', e => { e.target.closest('.react-row').classList.add('all'); });
     refreshIcons();
     const patch = nm => {
       remember(nm);
@@ -158,11 +160,8 @@
       } catch (e) { notify(e.message); }
     });
     $('#rmEdit')?.addEventListener('click', () => {
-      sheet(`<h3 class="sh-title">Edit message</h3><textarea id="rmEditText" class="sh-text" maxlength="2000">${esc(m.text)}</textarea><button class="purchase" id="rmEditSave">Save</button>`);
-      $('#rmEditSave').onclick = async () => {
-        const t = $('#rmEditText').value.trim(); if (!t) return notify('Message cannot be empty');
-        try { const d = await api('/api/messages/message/' + m._id, 'PATCH', { text: t }); closeSheets(); patch(d.message); } catch (e) { notify(e.message); }
-      };
+      closeSheets();
+      ctx.composer?.setEdit(m.text, async t => { const d = await api('/api/messages/message/' + m._id, 'PATCH', { text: t }); patch(d.message); });
     });
     $('#rmCopy')?.addEventListener('click', () => { closeSheets(); (navigator.clipboard?.writeText(m.text) || Promise.reject()).then(() => notify('Text copied'), () => notify('Could not copy')); });
     $('#rmInfo')?.addEventListener('click', () => {
@@ -210,38 +209,44 @@
   function bzComposer(bar, { canMessage = true, isGroup = false, onSend, onSendAudio }) {
     if (!canMessage) { bar.innerHTML = '<span class="muted">You can only message users who follow you and whom you follow.</span>'; return null; }
     bar.innerHTML = `
-      <div class="reply-bar" id="replyBar" hidden><div class="reply-bar-in"><b id="replyBarName"></b><span id="replyBarText"></span></div><button id="replyBarX" aria-label="Cancel reply">${ico('x')}</button></div>
       <div class="chat-bar-row" id="chRow">
         <button class="chat-plus" id="chPlus" aria-label="Attach">${ico('plus')}</button>
-        <div class="chat-input-wrap"><input id="chIn" maxlength="2000" placeholder="Message…" autocomplete="off">
-          <button class="chat-mic" id="chMic" aria-label="Hold to record a voice message">${ico('mic')}</button>
-          <button class="chat-send" id="chSend" hidden aria-label="Send">${ico('send')}</button>
+        <div class="chat-box" id="chBox">
+          <div class="reply-bar" id="replyBar" hidden><span class="rp-ico">${ico('reply')}</span><div class="reply-bar-in"><b id="replyBarName"></b><span id="replyBarText"></span></div><button id="replyBarX" aria-label="Cancel reply">${ico('x')}</button></div>
+          <div class="edit-bar" id="editBar" hidden>${ico('pencil')}<span>Edit message</span><button id="editX" aria-label="Cancel edit">${ico('x')}</button></div>
+          <div class="chat-input-wrap"><textarea id="chIn" rows="1" maxlength="2000" placeholder="Message" autocomplete="off"></textarea>
+            <button class="chat-mic" id="chMic" aria-label="Hold to record a voice message">${ico('mic')}</button>
+            <button class="chat-send" id="chSend" hidden aria-label="Send">${ico('arrow-up')}</button>
+          </div>
         </div>
       </div>
       <div class="rec-bar" id="recBar" hidden>
         <button class="rec-trash" id="recTrash" aria-label="Delete recording">${ico('trash-2')}</button>
-        <div class="rec-wave" id="recWave"></div>
-        <small class="rec-time" id="recTime">0:00</small>
-        <button class="rec-play" id="recPlay" hidden aria-label="Play recording">${ico('play')}</button>
+        <div class="rec-pill"><button class="rec-play" id="recPlay" hidden aria-label="Play recording">${ico('play')}</button><div class="rec-wave" id="recWave"></div><small class="rec-time" id="recTime">0:00</small></div>
         <button class="rec-send" id="recSend" hidden aria-label="Send voice message">${ico('arrow-up')}</button>
       </div>`;
     refreshIcons();
     let replyTo = null;
     const replyBar = $('#replyBar');
-    const setReply = info => { replyTo = info; $('#replyBarName').textContent = info.name; $('#replyBarText').textContent = (info.text || '').slice(0, 90); replyBar.hidden = false; $('#chIn').focus(); };
+    const setReply = info => { endEdit(); replyTo = info; $('#replyBarName').textContent = info.name; $('#replyBarText').textContent = (info.text || '').slice(0, 90); replyBar.hidden = false; $('#chIn').focus(); };
     const clearReply = () => { replyTo = null; replyBar.hidden = true; };
     $('#replyBarX').onclick = clearReply;
 
-    const chIn = $('#chIn'), chMic = $('#chMic'), chSend = $('#chSend');
-    const syncButtons = () => { const has = chIn.value.trim().length > 0; chMic.hidden = has; chSend.hidden = !has; };
+    const chIn = $('#chIn'), chMic = $('#chMic'), chSend = $('#chSend'), editBar = $('#editBar');
+    let save = null;
+    const endEdit = () => { if (!save) return; save = null; editBar.hidden = true; chIn.value = ''; syncButtons(); };
+    const setEdit = (text, fn) => { clearReply(); save = fn; editBar.hidden = false; chIn.value = text; syncButtons(); chIn.focus(); };
+    $('#editX').onclick = endEdit;
+    const syncButtons = () => { const has = !!save || chIn.value.trim().length > 0; chMic.hidden = has; chSend.hidden = !has; chIn.style.height = 'auto'; chIn.style.height = Math.min(150, chIn.scrollHeight || 24) + 'px'; };
     chIn.oninput = syncButtons; syncButtons();
     const doSend = async () => {
       const t = chIn.value.trim(); if (!t) return;
+      if (save) { try { await save(t); endEdit(); } catch (e) { notify(e.message); } return; }
       const rt = replyTo; chIn.value = ''; clearReply(); syncButtons();
       try { await onSend(t, rt); } catch (e) { notify(e.message); chIn.value = t; if (rt) setReply(rt); syncButtons(); }
     };
     chSend.onclick = doSend;
-    chIn.onkeydown = e => { if (e.key === 'Enter') doSend(); };
+    chIn.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } };
     $('#chPlus').onclick = () => notify('Photo and file sharing is coming soon');
 
     /* ---- voice notes ---- */
@@ -307,13 +312,13 @@
     const holdEnd = () => {
       clearTimeout(holdTimer);
       if (holding) { holding = false; stopRecording(); }
-      else if (recBar.hidden) notify('Hold the mic to record a voice message');
+      else if (recBar.hidden) notify('Long press to record');
     };
     chMic.addEventListener('pointerdown', holdStart);
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => chMic.addEventListener(ev, holdEnd));
     chMic.addEventListener('contextmenu', e => e.preventDefault());
 
-    const ctl = { setReply, clearReply };
+    const ctl = { setReply, clearReply, setEdit };
     bar._chatRich = ctl;
     return ctl;
   }
