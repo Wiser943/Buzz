@@ -18,7 +18,7 @@ function visible(messages, me) {
   return messages.filter(m => !m.deletedFor?.some(id => String(id) === String(me))).map(m => {
     if (!m.deletedForAll) return m;
     const o = m.toObject ? m.toObject() : m;
-    return { ...o, text: '', audioUrl: '', reactions: [], replyTo: undefined };
+    return { ...o, text: '', audioUrl: '', imageUrl: '', reactions: [], replyTo: undefined };
   });
 }
 async function findPinned(conversationId) { return Message.findOne({ conversation: conversationId, pinned: true }); }
@@ -55,7 +55,7 @@ router.patch('/message/:id', async (req, res, next) => {
     const m = await Message.findById(req.params.id);
     if (!m || !(await Conversation.exists({ _id: m.conversation, participants: req.user._id }))) return res.status(404).json({ error: 'Message not found.' });
     if (String(m.sender) !== String(req.user._id)) return res.status(403).json({ error: 'You can only edit your own messages.' });
-    if (m.kind === 'audio' || m.deletedForAll) return res.status(400).json({ error: 'This message cannot be edited.' });
+    if (m.kind !== 'text' && m.kind || m.deletedForAll) return res.status(400).json({ error: 'This message cannot be edited.' });
     const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
     if (!text || text.length > 2000) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
     if (scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
@@ -132,28 +132,31 @@ router.get('/with/:username', async (req, res, next) => {
 });
 // A text message needs text; a voice note needs an uploaded audioUrl (from POST /api/uploads/audio) and its duration in seconds.
 function readBody(req) {
-  const kind = req.body.kind === 'audio' ? 'audio' : 'text';
+  const kind = ['audio', 'image'].includes(req.body.kind) ? req.body.kind : 'text';
+  const img = kind === 'image' && typeof req.body.imageUrl === 'string' ? req.body.imageUrl.trim() : '';
+  const imageUrl = img.length <= 2048 && /^(https:\/\/|\/uploads\/)/.test(img) ? img : '';
   const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
   const audioUrl = kind === 'audio' && typeof req.body.audioUrl === 'string' ? req.body.audioUrl.trim() : '';
   const duration = kind === 'audio' ? Math.max(0, Math.min(600, Number(req.body.duration) || 0)) : 0;
   const rt = req.body.replyTo;
   const replyTo = rt && mongoose.isValidObjectId(rt.messageId) ? { messageId: rt.messageId, name: String(rt.name || '').slice(0, 60), text: String(rt.text || '').slice(0, 140) } : undefined;
-  return { kind, text, audioUrl, duration, replyTo };
+  return { kind, text, audioUrl, duration, imageUrl, replyTo };
 }
 router.post('/with/:username', rateLimit({ windowMs: 60000, max: 40, by: 'user', message: 'You are sending messages too fast.' }), async (req, res, next) => {
   try {
-    const { kind, text, audioUrl, duration, replyTo } = readBody(req);
+    const { kind, text, audioUrl, duration, imageUrl, replyTo } = readBody(req);
     if (kind === 'text' && (!text || text.length > 2000)) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
     if (kind === 'audio' && !audioUrl) return res.status(400).json({ error: 'Upload the recording first.' });
+    if (kind === 'image' && !imageUrl) return res.status(400).json({ error: 'Upload the photo first.' });
     const other = await User.findOne({ username: String(req.params.username).toLowerCase() }).select('_id');
     if (!other) return res.status(404).json({ error: 'User not found.' });
     if (!(await canMessage(req.user._id, other._id))) return res.status(403).json({ error: 'You can only message users who follow you and whom you follow.' });
     const key = keyOf(req.user._id, other._id);
     const conv = await Conversation.findOneAndUpdate({ key }, { $setOnInsert: { key, participants: [req.user._id, other._id] } }, { upsert: true, new: true });
     if (kind === 'text' && scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
-    const message = await Message.create({ conversation: conv._id, sender: req.user._id, kind, text, audioUrl, duration, replyTo });
-    const preview = kind === 'audio' ? '🎤 Voice message' : text.slice(0, 120);
-    stream.push(other._id, 'message', { from: req.user.username, text: kind === 'audio' ? 'Voice message' : text.slice(0, 80) });
+    const message = await Message.create({ conversation: conv._id, sender: req.user._id, kind, text, audioUrl, duration, imageUrl, replyTo });
+    const preview = kind === 'audio' ? '🎤 Voice message' : kind === 'image' ? '📷 Photo' : text.slice(0, 120);
+    stream.push(other._id, 'message', { from: req.user.username, text: kind === 'audio' ? 'Voice message' : kind === 'image' ? 'Photo' : text.slice(0, 80) });
     conv.lastMessage = preview; conv.lastMessageId = message._id; conv.lastSender = req.user._id; conv.lastAt = message.createdAt; await conv.save();
     res.status(201).json({ message });
   } catch (e) { next(e); }
@@ -195,14 +198,15 @@ router.get('/groups/:id', async (req, res, next) => {
 router.post('/groups/:id/messages', rateLimit({ windowMs: 60000, max: 40, by: 'user', message: 'You are sending messages too fast.' }), async (req, res, next) => {
   try {
     const g = await groupFor(req, res); if (!g) return;
-    const { kind, text, audioUrl, duration, replyTo } = readBody(req);
+    const { kind, text, audioUrl, duration, imageUrl, replyTo } = readBody(req);
     if (kind === 'text' && (!text || text.length > 2000)) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
     if (kind === 'audio' && !audioUrl) return res.status(400).json({ error: 'Upload the recording first.' });
+    if (kind === 'image' && !imageUrl) return res.status(400).json({ error: 'Upload the photo first.' });
     if (kind === 'text' && scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
-    const message = await Message.create({ conversation: g._id, sender: req.user._id, kind, text, audioUrl, duration, replyTo, readBy: [req.user._id] });
-    const preview = kind === 'audio' ? '🎤 Voice message' : text.slice(0, 120);
+    const message = await Message.create({ conversation: g._id, sender: req.user._id, kind, text, audioUrl, duration, imageUrl, replyTo, readBy: [req.user._id] });
+    const preview = kind === 'audio' ? '🎤 Voice message' : kind === 'image' ? '📷 Photo' : text.slice(0, 120);
     g.lastMessage = preview; g.lastMessageId = message._id; g.lastSender = req.user._id; g.lastSenderName = req.user.displayName || req.user.username; g.lastAt = message.createdAt; await g.save();
-    g.participants.forEach(p => { if (String(p) !== String(req.user._id)) stream.push(p, 'message', { from: req.user.username, text: kind === 'audio' ? 'Voice message' : text.slice(0, 80), group: g.name }); });
+    g.participants.forEach(p => { if (String(p) !== String(req.user._id)) stream.push(p, 'message', { from: req.user.username, text: kind === 'audio' ? 'Voice message' : kind === 'image' ? 'Photo' : text.slice(0, 80), group: g.name }); });
     res.status(201).json({ message });
   } catch (e) { next(e); }
 });

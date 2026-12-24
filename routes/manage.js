@@ -8,8 +8,15 @@ const ok = v => !v || /^https:\/\//.test(v);
 router.get('/public', async (_q, res, next) => { try { const now = new Date(); res.json({
   ads: await Ad.find({ status: 'approved', startsAt: { $lte: now }, endsAt: { $gte: now } }).select('title text mediaUrl ctaUrl').limit(10),
   arena: await Arena.find({ status: 'approved' }).sort({ _id: -1 }).limit(10) }); } catch (e) { next(e); } });
+const Setting = require('../models/Setting');
+router.get('/app-link', async (_q, res, next) => { try { const s = await Setting.findOne({ key: 'appDownloadUrl' }); res.json({ url: s?.value || process.env.APP_DOWNLOAD_URL || '' }); } catch (e) { next(e); } });
 router.post('/view/:id', async (req, res, next) => { try { await Arena.updateOne({ _id: req.params.id }, { $inc: { views: 1 } }); res.json({}); } catch (e) { next(e); } });
 router.use(auth, allow('admin'));
+router.post('/app-link', async (req, res, next) => { try {
+  const url = String(req.body?.url || '').trim();
+  if (url && !/^https:\/\/\S+$/.test(url)) return res.status(400).json({ error: 'The link must start with https://' });
+  await Setting.findOneAndUpdate({ key: 'appDownloadUrl' }, { value: url }, { upsert: true }); res.json({ url });
+} catch (e) { next(e); } });
 router.get('/:kind', async (req, res, next) => { try { res.json({ items: await M[req.params.kind].find().sort({ _id: -1 }).limit(100) }); } catch (e) { next(e); } });
 router.post('/:kind', async (req, res) => {
   try {

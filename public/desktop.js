@@ -30,17 +30,20 @@
   /* ---------- Get App (top bar) ---------- */
   const inApp = matchMedia('(display-mode: standalone)').matches || /[?&]source=twa\b/.test(location.search) || localStorage.getItem('buzzerApp') === '1' || (document.referrer || '').startsWith('android-app://');
   document.body.classList.toggle('in-app', inApp);
+  /* Install App opens the link saved in the admin portal */
   const bar = $('.top-actions');
-  if (bar && !$('#getAppBtn')) {
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'getAppBtn'; b.className = 'getapp-btn';
-    b.innerHTML = '<i data-lucide="smartphone"></i><span>Get App</span>';
-    bar.insertBefore(b, $('#createBtn') || bar.firstChild);
-    let deferred = null;
+  if (bar && !$('#installBtn')) {
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'installBtn'; b.className = 'install-btn';
+    b.innerHTML = '<i data-lucide="download"></i><span>Install App</span>';
+    bar.insertBefore(b, bar.firstChild);
+    let link = '', deferred = null;
+    fetch('/api/manage/app-link').then(r => r.json()).then(d => { link = d.url || ''; }).catch(() => { });
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
     addEventListener('appinstalled', () => document.body.classList.add('in-app'));
     b.onclick = async () => {
+      if (link) return void window.open(link, '_blank', 'noopener');
       if (deferred) { deferred.prompt(); try { await deferred.userChoice; } catch (_) { } deferred = null; return; }
-      if (window.notify) notify('To install: open your browser menu and choose “Install app” / “Add to Home screen”.');
+      if (window.notify) notify('The app download link is not available yet.');
     };
     try { window.refreshIcons && refreshIcons(); } catch (_) { }
   }
@@ -58,8 +61,9 @@
   if (old && !$('#sideNews')) {
     old.classList.add('trend-old');
     const sec = document.createElement('div'); sec.className = 'sidebar-section news-new';
-    sec.innerHTML = '<div class="section-label" id="sideNewsHead">LATEST NEWS <span>⌃</span></div><div id="sideNews"><small class="muted">Loading…</small></div>';
+    sec.innerHTML = '<div class="section-label" id="sideNewsHead">LATEST NEWS <i data-lucide="chevron-up" class="ln-chev"></i></div><div id="sideNews"><small class="muted">Loading…</small></div>';
     old.parentNode.insertBefore(sec, old);
+    try { refreshIcons(); } catch (_) { }
     const body = sec.querySelector('#sideNews'); let closed = false;
     sec.querySelector('#sideNewsHead').onclick = () => { closed = !closed; body.style.display = closed ? 'none' : ''; sec.classList.toggle('closed', closed); };
     const COLORS = ['#18d978', '#18d978', '#9da5a2'];

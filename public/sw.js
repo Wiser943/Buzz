@@ -3,7 +3,7 @@
 //  - Pages and assets are served from cache first and refreshed in the background (stale-while-revalidate).
 //    When a redeploy changes the shell, open pages are told ('shell-updated') and show an "Update ready" pill.
 //  - /api, /admin and /uploads are never touched. Push notifications are unchanged.
-const CACHE = 'buzzer-shell-v6';                     // bump to drop every cached file at once
+const CACHE = 'buzzer-shell-v8';                     // bump to drop every cached file at once
 const EXTRA = ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/logo-mark.png', '/logo-word.png'];
 const SPA = /^\/(?:|explore|notifications|profile(?:\/(?:points|edit))?|settings|create|sports|messages(?:\/[^/]+)?|learn|labs|apps(?:\/[^/]+)?|movies(?:\/[^/]+)?|search|u\/[^/]+|post\/[a-f0-9]{24})$/i;
 const STATIC = /\.(?:js|css|png|jpe?g|webp|svg|ico|woff2?|webmanifest)$/i;

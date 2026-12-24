@@ -22,7 +22,7 @@
     const removed = !!m.deletedForAll;
     const senderLabel = opts.group && !mine ? `<span class="bub-n" data-u="${esc(m.sender?.username || '')}">${esc(m.sender?.displayName || m.sender?.username || 'Member')}</span>` : '';
     const pin = m.pinned ? `<i class="bub-pin" aria-label="Pinned">${ico('pin')}</i>` : '';
-    const reply = !removed && m.replyTo ? `<div class="bub-reply"><b>${esc(m.replyTo.name || 'Message')}</b><span>${esc((m.replyTo.text || 'Voice message').slice(0, 80))}</span></div>` : '';
+    const reply = !removed && m.replyTo ? `<div class="bub-reply"><b>${esc(m.replyTo.name || 'Message')}</b><span>${esc((m.replyTo.text || 'Message').slice(0, 80))}</span></div>` : '';
     const grouped = Object.entries((m.reactions || []).reduce((a, x) => { a[x.emoji] = (a[x.emoji] || 0) + 1; return a; }, {}));
     const reacts = grouped.length ? `<div class="bub-reacts">${grouped.map(([e, c]) => `<span>${e}${c > 1 ? c : ''}</span>`).join('')}</div>` : '';
     const edited = !removed && m.edited ? `<i class="bub-edited">edited</i>` : '';
@@ -31,7 +31,8 @@
     else if (m.kind === 'audio') {
       const h = bars(String(m._id), 26);
       body = `<div class="bub-audio" data-dur="${m.duration || 0}" data-heights="${h.join(',')}"><button class="bub-play" aria-label="Play voice message">${ico('play')}</button><div class="bub-wave">${waveHTML(h)}</div><small class="bub-time">${fmtDur(m.duration)}</small><audio preload="none" src="${esc(m.audioUrl)}"></audio></div>`;
-    } else body = `<span class="bub-text">${esc(m.text)}</span>`;
+    } else if (m.kind === 'image') body = `<a class="bub-photo" href="${esc(m.imageUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(m.imageUrl)}" alt="Photo" loading="lazy" draggable="false"></a>`;
+    else body = `<span class="bub-text">${esc(m.text)}</span>`;
     const time = new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     return `<div data-mid="${m._id}" data-kind="${m.kind || 'text'}" class="bub ${mine ? 'me' : ''}${removed ? ' removed' : ''}${m.pinned ? ' pinned' : ''}">${pin}${senderLabel}${reply}${body}${edited}${reacts}<small>${time}</small></div>`;
   }
@@ -58,7 +59,7 @@
     if (!el) return;
     if (!msg || msg.deletedForAll) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
-    el.innerHTML = `${ico('pin')}<span>${esc(msg.kind === 'audio' ? '🎤 Voice message' : (msg.text || '').slice(0, 70))}</span>`;
+    el.innerHTML = `${ico('pin')}<span>${esc(msg.kind === 'audio' ? '🎤 Voice message' : msg.kind === 'image' ? '📷 Photo' : (msg.text || '').slice(0, 70))}</span>`;
     refreshIcons();
     el.onclick = () => onJump && onJump(msg._id);
   }
@@ -74,7 +75,7 @@
       $('#fwdList').innerHTML = list.length ? list.map(c => `<button class="ct" data-k="${c.isGroup ? 'g' : 'u'}" data-id="${c.isGroup ? c.id : esc(c.user.username)}">${c.isGroup ? (window.groupAv ? window.groupAv('sm') : ico('users')) : userAv(c.user, 'sm')}<span><b>${esc(c.isGroup ? c.name : (c.user.displayName || c.user.username))}</b></span></button>`).join('') : '<div class="feed-empty">No conversations yet.</div>';
       document.querySelectorAll('#fwdList .ct').forEach(b => b.onclick = async () => {
         closeSheets();
-        const body = m.kind === 'audio' ? { kind: 'audio', audioUrl: m.audioUrl, duration: m.duration } : { text: m.text };
+        const body = m.kind === 'audio' ? { kind: 'audio', audioUrl: m.audioUrl, duration: m.duration } : m.kind === 'image' ? { kind: 'image', imageUrl: m.imageUrl } : { text: m.text };
         try {
           if (b.dataset.k === 'g') await api(`/api/messages/groups/${b.dataset.id}/messages`, 'POST', body);
           else await api(`/api/messages/with/${encodeURIComponent(b.dataset.id)}`, 'POST', body);
@@ -147,7 +148,7 @@
     });
     $('#rmReply')?.addEventListener('click', () => {
       closeSheets();
-      ctx.composer?.setReply({ id: m._id, name: mine ? 'You' : (m.sender?.displayName || m.sender?.username || ctx.otherName || 'Member'), text: m.kind === 'audio' ? 'Voice message' : m.text });
+      ctx.composer?.setReply({ id: m._id, name: mine ? (localStorage.getItem('buzzerName') || myName()) : (m.sender?.displayName || m.sender?.username || ctx.otherName || 'Member'), text: m.kind === 'audio' ? 'Voice message' : m.kind === 'image' ? 'Photo' : m.text });
     });
     $('#rmFwd')?.addEventListener('click', () => bzForwardSheet(m));
     $('#rmPin')?.addEventListener('click', async () => {
@@ -187,7 +188,9 @@
 
   function bzWireChatLog(log, ctx) {
     if (log._bzWired) return; log._bzWired = true;
-    let timer = null, target = null, startX = 0, startY = 0;
+    let timer = null, target = null, startX = 0, startY = 0, downAt = 0;
+    log.addEventListener('pointerdown', () => { downAt = Date.now(); });
+    log.addEventListener('click', e => { if (e.target.closest('.bub-photo') && Date.now() - downAt > 400) e.preventDefault(); });
     const clear = () => { clearTimeout(timer); timer = null; target = null; };
     log.addEventListener('pointerdown', e => {
       if (log.classList.contains('selecting')) return;
@@ -212,7 +215,7 @@
     log.addEventListener('pointerup', () => {
       if (sw && dx > 50) {
         const m = window.bzMsgCache.get(sw.dataset.mid);
-        if (m) ctx.composer?.setReply({ id: m._id, name: String(m.sender?._id ?? m.sender) === String(ctx.me) ? 'You' : (m.sender?.displayName || m.sender?.username || ctx.otherName || 'Member'), text: m.kind === 'audio' ? 'Voice message' : m.text });
+        if (m) ctx.composer?.setReply({ id: m._id, name: String(m.sender?._id ?? m.sender) === String(ctx.me) ? (localStorage.getItem('buzzerName') || myName()) : (m.sender?.displayName || m.sender?.username || ctx.otherName || 'Member'), text: m.kind === 'audio' ? 'Voice message' : m.kind === 'image' ? 'Photo' : m.text });
       }
       drop();
     });
@@ -227,7 +230,7 @@
   window.bzWireChatLog = bzWireChatLog;
 
   /* ---------- composer: text + voice notes + reply preview ---------- */
-  function bzComposer(bar, { canMessage = true, isGroup = false, onSend, onSendAudio }) {
+  function bzComposer(bar, { canMessage = true, isGroup = false, onSend, onSendAudio, onSendImage }) {
     if (!canMessage) { bar.innerHTML = '<span class="muted">You can only message users who follow you and whom you follow.</span>'; return null; }
     bar.innerHTML = `
       <div class="chat-bar-row" id="chRow">
@@ -249,8 +252,9 @@
     refreshIcons();
     let replyTo = null;
     const replyBar = $('#replyBar');
-    const setReply = info => { endEdit(); replyTo = info; $('#replyBarName').textContent = info.name; $('#replyBarText').textContent = (info.text || '').slice(0, 90); replyBar.hidden = false; $('#chIn').focus(); };
+    const setReply = info => { endEdit(); replyTo = info; $('#replyBarName').textContent = 'Replying to ' + info.name; $('#replyBarText').textContent = (info.text || '').slice(0, 90); replyBar.hidden = false; $('#chIn').focus(); };
     const clearReply = () => { replyTo = null; replyBar.hidden = true; };
+    const wire = rt => rt ? { messageId: rt.id, name: rt.name, text: rt.text } : undefined;   // the field names the server expects
     $('#replyBarX').onclick = clearReply;
 
     const chIn = $('#chIn'), chMic = $('#chMic'), chSend = $('#chSend'), editBar = $('#editBar');
@@ -264,11 +268,20 @@
       const t = chIn.value.trim(); if (!t) return;
       if (save) { try { await save(t); endEdit(); } catch (e) { notify(e.message); } return; }
       const rt = replyTo; chIn.value = ''; clearReply(); syncButtons();
-      try { await onSend(t, rt); } catch (e) { notify(e.message); chIn.value = t; if (rt) setReply(rt); syncButtons(); }
+      try { await onSend(t, wire(rt)); } catch (e) { notify(e.message); chIn.value = t; if (rt) setReply(rt); syncButtons(); }
     };
     chSend.onclick = doSend;
     chIn.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); doSend(); } };
-    $('#chPlus').onclick = () => notify('Photo and file sharing is coming soon');
+    const chPlus = $('#chPlus'), pick = document.createElement('input');
+    pick.type = 'file'; pick.accept = 'image/jpeg,image/png,image/webp,image/gif'; pick.hidden = true; bar.append(pick);
+    chPlus.setAttribute('aria-label', 'Send a photo'); chPlus.onclick = () => pick.click();
+    pick.onchange = async () => {
+      const f = pick.files[0]; pick.value = ''; if (!f) return;
+      if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type) || f.size > 8 * 1024 * 1024) return notify('Choose a JPG, PNG, WebP or GIF under 8 MB');
+      chPlus.disabled = true; notify('Sending photo…');
+      try { const { url } = await xhrUpload('/api/uploads/post-media', f, () => {}); const rt = replyTo; await onSendImage(url, wire(rt)); clearReply(); }
+      catch (e) { notify(e.message); } finally { chPlus.disabled = false; }
+    };
 
     /* ---- voice notes ---- */
     const recBar = $('#recBar'), recWave = $('#recWave'), recTime = $('#recTime'), recPlay = $('#recPlay'), recSend = $('#recSend'), chRow = $('#chRow');
@@ -322,21 +335,23 @@
         const r = await fetch('/api/uploads/audio', { method: 'POST', headers: headers(false), body: form }); const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'Upload failed');
         clearReply(); resetRecorder();
-        await onSendAudio(d.url, dur, rt);
+        await onSendAudio(d.url, dur, wire(rt));
       } catch (e) { notify(e.message); recSend.disabled = false; }
     };
-    const holdStart = e => {
-      if (e.button === 2) return;
-      holding = false; clearTimeout(holdTimer);
-      holdTimer = setTimeout(() => { holding = true; startRecording(); }, 300);
-    };
+    let released = true;
     const holdEnd = () => {
-      clearTimeout(holdTimer);
+      removeEventListener('pointerup', holdEnd); removeEventListener('pointercancel', holdEnd);
+      released = true; clearTimeout(holdTimer);
       if (holding) { holding = false; stopRecording(); }
       else if (recBar.hidden) notify('Long press to record');
     };
+    const holdStart = e => {
+      if (e.button === 2) return;
+      holding = false; released = false; clearTimeout(holdTimer);
+      addEventListener('pointerup', holdEnd); addEventListener('pointercancel', holdEnd);
+      holdTimer = setTimeout(async () => { holding = true; await startRecording(); if (released) stopRecording(); }, 300);
+    };
     chMic.addEventListener('pointerdown', holdStart);
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => chMic.addEventListener(ev, holdEnd));
     chMic.addEventListener('contextmenu', e => e.preventDefault());
 
     const ctl = { setReply, clearReply, setEdit };

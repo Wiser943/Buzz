@@ -792,6 +792,9 @@
         const h = await api('/api/admin/health');
         const row = (ok, title, fix) => `<div class="adm-list-item"><div><b>${ok ? '✅' : '⚠️'} ${title}</b>${ok ? '' : `<br><small style="color:var(--muted)">${fix}</small>`}</div></div>`;
         body.innerHTML = `
+          <div class="adm-card"><h3>${ico('smartphone')} App download link</h3>
+            <p style="color:var(--muted);font-size:13px;margin:6px 0 12px">The Install App button on the site opens this link in a new tab.</p>
+            <div class="adm-field"><input id="appLink" type="url" placeholder="https://…"></div><button class="btn-primary btn-sm" id="appLinkSave">Save link</button></div>
           <div class="adm-card"><h3>${ico('list-checks')} Setup check</h3>
             ${row(h.storage !== 'ephemeral', 'Permanent file storage' + (h.storage === 's3' ? ' (bucket)' : h.storage === 'disk' ? ' (disk)' : ''), 'Uploaded images and APKs are lost on every redeploy. Set S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_PUBLIC_URL (and S3_ENDPOINT for Cloudflare R2 / Backblaze), or mount a Render disk and set UPLOAD_DIR.')}
             ${row(h.adsense, 'Google AdSense', 'Set ADSENSE_CLIENT (ca-pub-…) and ADSENSE_SLOT in Render.')}
@@ -820,6 +823,8 @@
             </div>
             <button class="btn-primary btn-sm" id="pwGo">Change password</button>
           </div>`;
+        api('/api/manage/app-link').then(d => { document.getElementById('appLink').value = d.url; }).catch(() => {});
+        document.getElementById('appLinkSave').onclick = async () => { try { await api('/api/manage/app-link', 'POST', { url: document.getElementById('appLink').value }); notify('Saved'); } catch (e) { notify(e.message); } };
         document.getElementById('dgGo').onclick = async () => { try { const r = await api('/api/admin/digest-test', 'POST', { to: document.getElementById('dgTo').value }); notify(r.message); } catch (e) { notify(e.message); } };
         document.getElementById('bkGo').onclick = async () => {
           const b = document.getElementById('bkGo'); b.disabled = true;

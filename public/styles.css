@@ -2439,3 +2439,15 @@ body[data-view=post] .cm2-bar{margin-left:-12px;margin-right:-12px;padding-left:
 /* post menus: no blur, no dimming; the page is held still until you click outside */
 .bz-layer:is(.plain,.has-pop) .bz-back { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; touch-action: none; }
 .bz-layer:is(.plain,.has-pop) .bz-sheet { overscroll-behavior: contain; }
+
+/* Install App, guest header, Latest News arrow */
+.install-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border: 1px solid #2f3336; border-radius: 999px; background: none; color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.install-btn :is(svg, [data-lucide]) { width: 15px; height: 15px; }
+body.in-app .install-btn, body .topbar .getapp-btn { display: none !important; }
+body:not(.authed) :is(#createBtn, #msgBtn, #bellTop, #profileMini, #moreBtn, #mSearch, #fab) { display: none !important; }
+body:not(.authed) .bottom-nav .tab-item:is([data-view=create], [data-view=notifications], [data-view=profile]) { display: none !important; }
+body:not(.authed) #authTopBtn { display: inline-block !important; }
+.ln-chev { width: 16px; height: 16px; transition: transform .2s; }
+.news-new.closed .ln-chev { transform: rotate(180deg); }
+@media (max-width: 900px) { body.authed .install-btn { display: none; } }
+@media (min-width: 901px) { body .sidebar .nav-item[data-view=news] { display: none !important; } }
