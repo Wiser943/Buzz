@@ -100,7 +100,7 @@ S.groupChat = {
         composer = bzComposer($('#chBar'), {
           isGroup: true,
           onSend: async (text, replyTo) => { await api(`/api/messages/groups/${id}/messages`, 'POST', { text, replyTo }); await pull(); },
-          onSendImage: async (imageUrl, replyTo) => { await api(`/api/messages/groups/${id}/messages`, 'POST', { kind: 'image', imageUrl, replyTo }); await pull(); },
+          onSendImage: async (imageUrl, replyTo, text) => { await api(`/api/messages/groups/${id}/messages`, 'POST', { kind: 'image', imageUrl, replyTo, text }); await pull(); },
           onSendAudio: async (audioUrl, duration, replyTo) => { await api(`/api/messages/groups/${id}/messages`, 'POST', { kind: 'audio', audioUrl, duration, replyTo }); await pull(); }
         });
         bzSetPinBanner($('#pinBanner'), d.pinnedMessage, jump);

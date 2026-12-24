@@ -181,7 +181,7 @@ screens.chat = {
         composer = bzComposer($('#chBar'), {
           canMessage: d.canMessage,
           onSend: async (text, replyTo) => { await api('/api/messages/with/' + encodeURIComponent(u), 'POST', { text, replyTo }); await pull(); },
-          onSendImage: async (imageUrl, replyTo) => { await api('/api/messages/with/' + encodeURIComponent(u), 'POST', { kind: 'image', imageUrl, replyTo }); await pull(); },
+          onSendImage: async (imageUrl, replyTo, text) => { await api('/api/messages/with/' + encodeURIComponent(u), 'POST', { kind: 'image', imageUrl, replyTo, text }); await pull(); },
           onSendAudio: async (audioUrl, duration, replyTo) => { await api('/api/messages/with/' + encodeURIComponent(u), 'POST', { kind: 'audio', audioUrl, duration, replyTo }); await pull(); }
         });
         bzSetPinBanner($('#pinBanner'), d.pinnedMessage, jump);

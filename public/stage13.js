@@ -28,7 +28,7 @@ function connectStream() {
   const t = token(); if (t === esToken) return; esToken = t; if (es) { es.close(); es = null; } if (!t || !window.EventSource) return;
   es = new EventSource('/api/stream?token=' + encodeURIComponent(t));
   es.addEventListener('notification', e => { const d = JSON.parse(e.data); updateBadges(); if (currentView === 'notifications') render('notifications'); else if (!document.hidden && d.text) notify(d.text.slice(0, 90)); browserNotify('Buzzer', d.text || 'New activity'); });
-  es.addEventListener('message', e => { const d = JSON.parse(e.data); updateBadges(); if (currentView === 'chat' && window.__chat === d.from) window.__chatPull?.(); else { if (!document.hidden) notify('@' + d.from + ': ' + d.text); browserNotify('@' + d.from, d.text); } });
+  es.addEventListener('message', e => { const d = JSON.parse(e.data); updateBadges(); if (currentView === 'chat' && window.__chat === d.from) window.__chatPull?.(); else { if (!document.hidden && !d.muted) notify('@' + d.from + ': ' + d.text); browserNotify('@' + d.from, d.text); } });
 }
 setInterval(connectStream, 4000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

@@ -9,7 +9,9 @@ const S = new mongoose.Schema({
   lastMessage: { type: String, default: '' },
   lastMessageId: { type: mongoose.Schema.Types.ObjectId, ref: 'Message' },
   lastSender: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  lastAt: { type: Date, default: Date.now }
+  lastAt: { type: Date, default: Date.now },
+  ttl: { type: Number, default: 0 },
+  mutedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
 }, { timestamps: true });
 S.index({ participants: 1, lastAt: -1 });
 module.exports = mongoose.model('Conversation', S);

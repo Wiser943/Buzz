@@ -360,7 +360,7 @@ const DYN = [
   [/^\/messages\/([^/]+)$/, 'chat', a => '/messages/' + encodeURIComponent(a)],
   [/^\/movies\/([^/]+)$/, 'movieWatch', a => '/movies/' + encodeURIComponent(a)]
 ];
-const pathFor = (view, arg) => { const d = DYN.find(x => x[1] === view); return d ? d[2](arg) : (ROUTES[view] || '/'); };
+const pathFor = (view, arg) => { const d = DYN.find(x => x[1] === view); return d ? d[2](arg) : (ROUTES[view] || (view === 'notfound' ? location.pathname : '/v/' + view + (typeof arg === 'string' && arg ? '/' + encodeURIComponent(arg) : ''))); };
 const _render = render; let popping = false;
 /* ---- view cache: a page loads once and stays exactly as it was until the browser is refreshed ---- */
 const viewCache = new Map(); let curKey = null, cacheToken = null;
@@ -413,6 +413,7 @@ function fromLocation() {
   const p = location.pathname.replace(/\/+$/, '') || '/'; popping = true;
   try {
     for (const [re, view, , parse] of DYN) { const m = p.match(re); if (m) return render(view, parse ? parse(m) : decodeURIComponent(m[1])); }
+    const g = p.match(/^\/v\/(\w+)(?:\/([^/]+))?$/); if (g && screens[g[1]]) return render(g[1], g[2] && decodeURIComponent(g[2]));
     const v = Object.keys(ROUTES).find(k => ROUTES[k] === p); render(v || 'notfound');   // unknown address: show the 404 page and keep the URL
   } finally { popping = false; }
 }

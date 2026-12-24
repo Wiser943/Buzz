@@ -10,6 +10,7 @@ const rateLimit = require('../middleware/rateLimit');
 const { scan } = require('../services/moderation.service');
 const mongoose = require('mongoose');
 router.use(auth);
+router.get('/backgrounds', async (_q, res, next) => { try { res.json({ items: await require('../models/ChatBg').find().sort({ createdAt: 1 }).lean() }); } catch (e) { next(e); } });
 const card = 'username displayName avatarUrl isVerified';
 const keyOf = (a, b) => [String(a), String(b)].sort().join(':');
 const REACTS = ['👍', '🎉', '🔥', '🤠', '💯', '🤔', '😭', '❤️', '😂', '👎', '😢', '😮', '🙏', '👏', '😍', '🤣', '😡', '👀', '✅'];
@@ -113,7 +114,7 @@ router.get('/conversations', async (req, res, next) => {
     const out = await Promise.all(convs.map(async c => {
       if (c.isGroup) return { id: c._id, isGroup: true, name: c.name, members: c.participants.length, lastMessage: c.lastMessage, lastSenderName: c.lastSenderName, mine: String(c.lastSender) === String(me), lastAt: c.lastAt, unread: await Message.countDocuments({ conversation: c._id, sender: { $ne: me }, readBy: { $ne: me } }) };
       const other = users.get(String(c.participants.find(p => String(p) !== String(me))));
-      return other ? { id: c._id, user: other, lastMessage: c.lastMessage, mine: String(c.lastSender) === String(me), lastAt: c.lastAt, unread: await Message.countDocuments({ conversation: c._id, sender: { $ne: me }, read: false }) } : null;
+      return other ? { id: c._id, user: other, lastMessage: c.ttl && Date.now() - c.lastAt > c.ttl * 1000 ? '' : c.lastMessage, mine: String(c.lastSender) === String(me), lastAt: c.lastAt, unread: await Message.countDocuments({ conversation: c._id, sender: { $ne: me }, read: false }) } : null;
     }));
     res.json({ conversations: out.filter(Boolean) });
   } catch (e) { next(e); }
@@ -153,10 +154,10 @@ router.post('/with/:username', rateLimit({ windowMs: 60000, max: 40, by: 'user',
     if (!(await canMessage(req.user._id, other._id))) return res.status(403).json({ error: 'You can only message users who follow you and whom you follow.' });
     const key = keyOf(req.user._id, other._id);
     const conv = await Conversation.findOneAndUpdate({ key }, { $setOnInsert: { key, participants: [req.user._id, other._id] } }, { upsert: true, new: true });
-    if (kind === 'text' && scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
+    if (text && scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
     const message = await Message.create({ conversation: conv._id, sender: req.user._id, kind, text, audioUrl, duration, imageUrl, replyTo });
     const preview = kind === 'audio' ? '🎤 Voice message' : kind === 'image' ? '📷 Photo' : text.slice(0, 120);
-    stream.push(other._id, 'message', { from: req.user.username, text: kind === 'audio' ? 'Voice message' : kind === 'image' ? 'Photo' : text.slice(0, 80) });
+    stream.push(other._id, 'message', { muted: !!conv.mutedBy?.some(id => String(id) === String(other._id)), from: req.user.username, text: kind === 'audio' ? 'Voice message' : kind === 'image' ? 'Photo' : text.slice(0, 80) });
     conv.lastMessage = preview; conv.lastMessageId = message._id; conv.lastSender = req.user._id; conv.lastAt = message.createdAt; await conv.save();
     res.status(201).json({ message });
   } catch (e) { next(e); }
@@ -202,7 +203,7 @@ router.post('/groups/:id/messages', rateLimit({ windowMs: 60000, max: 40, by: 'u
     if (kind === 'text' && (!text || text.length > 2000)) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
     if (kind === 'audio' && !audioUrl) return res.status(400).json({ error: 'Upload the recording first.' });
     if (kind === 'image' && !imageUrl) return res.status(400).json({ error: 'Upload the photo first.' });
-    if (kind === 'text' && scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
+    if (text && scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
     const message = await Message.create({ conversation: g._id, sender: req.user._id, kind, text, audioUrl, duration, imageUrl, replyTo, readBy: [req.user._id] });
     const preview = kind === 'audio' ? '🎤 Voice message' : kind === 'image' ? '📷 Photo' : text.slice(0, 120);
     g.lastMessage = preview; g.lastMessageId = message._id; g.lastSender = req.user._id; g.lastSenderName = req.user.displayName || req.user.username; g.lastAt = message.createdAt; await g.save();
@@ -238,5 +239,6 @@ router.post('/groups/:id/leave', async (req, res, next) => {
     await g.save(); res.json({ ok: true });
   } catch (e) { next(e); }
 });
+router.canMessage = canMessage;
 module.exports = router;
 

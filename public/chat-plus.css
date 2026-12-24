@@ -1,0 +1,17 @@
+.bub[data-kind=image]:not(.removed){padding:3px;border-radius:12px;max-width:min(76%,300px);background:#1f2c34;color:#fff}
+.bub.me[data-kind=image]:not(.removed){background:#1d9bf0}
+.bub[data-kind=image] .bub-photo img{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:9px;margin:0}
+.bub[data-kind=image] .bub-cap{display:block;padding:6px 7px 0}
+.bub[data-kind=image] small{display:block;text-align:right;padding:2px 6px}
+.cp{position:fixed;inset:0;z-index:999;background:#000;color:#fff;display:flex;flex-direction:column;padding:12px;gap:10px}
+.cp.low{top:auto;max-height:85dvh;background:#16181c;border-radius:22px 22px 0 0;overflow:auto}
+.cp button,.cp input{font:inherit;color:#fff;background:#2a2d31;border:0;border-radius:24px;padding:12px 18px}
+.cp.low button{text-align:left}
+.cp-mid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.cp-mid img{max-width:100%;max-height:100%}
+.cp canvas{max-width:100%;max-height:62dvh;touch-action:none;align-self:center}
+.cp-row{display:flex;gap:8px}.cp-row>*{flex:1;min-width:0}
+.cp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cp-grid button{aspect-ratio:9/16;background:#000 center/cover;border:2px solid #333;border-radius:14px;align-self:start;display:flex;align-items:flex-end;text-shadow:0 1px 3px #000;padding:8px}
+.cp-grid button.on{border-color:#fff}
+.cv{touch-action:pan-y;transition:transform .15s}

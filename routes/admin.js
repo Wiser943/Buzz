@@ -401,4 +401,12 @@ router.patch('/matches/:id', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+const ChatBg = require('../models/ChatBg');
+router.post('/chat-backgrounds', async (req, res, next) => { try {
+  const url = String(req.body.url || '').trim(), name = String(req.body.name || 'Background').trim().slice(0, 30);
+  if (!/^https:\/\/[^\s"'()\\]+$/.test(url) || url.length > 600) return res.status(400).json({ error: 'Paste a full https:// image link.' });
+  res.json({ item: await ChatBg.create({ url, name }) });
+} catch (e) { next(e); } });
+router.delete('/chat-backgrounds/:id', async (req, res, next) => { try { await ChatBg.findByIdAndDelete(req.params.id); res.json({ ok: true }); } catch (e) { next(e); } });
+
 module.exports = router;

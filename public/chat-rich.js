@@ -31,7 +31,7 @@
     else if (m.kind === 'audio') {
       const h = bars(String(m._id), 26);
       body = `<div class="bub-audio" data-dur="${m.duration || 0}" data-heights="${h.join(',')}"><button class="bub-play" aria-label="Play voice message">${ico('play')}</button><div class="bub-wave">${waveHTML(h)}</div><small class="bub-time">${fmtDur(m.duration)}</small><audio preload="none" src="${esc(m.audioUrl)}"></audio></div>`;
-    } else if (m.kind === 'image') body = `<a class="bub-photo" href="${esc(m.imageUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(m.imageUrl)}" alt="Photo" loading="lazy" draggable="false"></a>`;
+    } else if (m.kind === 'image') body = `<a class="bub-photo" href="${esc(m.imageUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(m.imageUrl)}" alt="Photo" loading="lazy" draggable="false"></a>${m.text ? `<span class="bub-text bub-cap">${esc(m.text)}</span>` : ''}`;
     else body = `<span class="bub-text">${esc(m.text)}</span>`;
     const time = new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     return `<div data-mid="${m._id}" data-kind="${m.kind || 'text'}" class="bub ${mine ? 'me' : ''}${removed ? ' removed' : ''}${m.pinned ? ' pinned' : ''}">${pin}${senderLabel}${reply}${body}${edited}${reacts}<small>${time}</small></div>`;
@@ -278,8 +278,9 @@
     pick.onchange = async () => {
       const f = pick.files[0]; pick.value = ''; if (!f) return;
       if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type) || f.size > 8 * 1024 * 1024) return notify('Choose a JPG, PNG, WebP or GIF under 8 MB');
+      const shot = await bzPhotoEditor(f); if (!shot) return;
       chPlus.disabled = true; notify('Sending photo…');
-      try { const { url } = await xhrUpload('/api/uploads/post-media', f, () => {}); const rt = replyTo; await onSendImage(url, wire(rt)); clearReply(); }
+      try { const { url } = await xhrUpload('/api/uploads/post-media', shot.file, () => {}); const rt = replyTo; await onSendImage(url, wire(rt), shot.caption); clearReply(); }
       catch (e) { notify(e.message); } finally { chPlus.disabled = false; }
     };
 

@@ -138,6 +138,7 @@
           <button class="adm-nav" data-tab="lessons">${ico('book-open')} STEM Lessons</button>
           <button class="adm-nav" data-tab="overview">${ico('layout-dashboard')} Overview</button>
           <button class="adm-nav" data-tab="inbox">${ico('inbox')} Inbox <span class="adm-badge" id="inboxCount" hidden></span></button>
+          <button class="adm-nav" data-tab="chatbg">${ico('image')} Chat Backgrounds</button>
           <button class="adm-nav" data-tab="growth">${ico('trending-up')} Growth</button>
           <button class="adm-nav" data-tab="settings">${ico('settings')} Setup &amp; Security</button>
           <div class="adm-nav-group">Community &amp; Safety</div>
@@ -228,8 +229,20 @@
     document.getElementById('topAddApp').style.display = tab === 'apps' ? 'inline-flex' : 'none';
     const body = document.getElementById('admBody');
     body.innerHTML = `<div class="adm-boot" style="min-height:240px"><div class="adm-spinner"></div><span>Loading…</span></div>`;
-    loaders[tab]?.();
+    if (tab === 'chatbg') paintBg(); else loaders[tab]?.();
     refreshIcons();
+  }
+
+  async function paintBg() {
+    const body = document.getElementById('admBody');
+    try {
+      const { items } = await api('/api/messages/backgrounds');
+      body.innerHTML = `<div class="adm-card"><h3>Add a chat background</h3><input id="bgName" placeholder="Name" maxlength="30"> <input id="bgUrl" placeholder="https://… image link"> <button id="bgAdd">Add</button></div>` +
+        items.map(b => `<div class="adm-list-item"><img src="${esc(b.url)}" style="width:54px;height:96px;object-fit:cover;border-radius:8px"><b>${esc(b.name)}</b><button data-del="${b._id}">Remove</button></div>`).join('');
+      const run = async f => { try { await f(); paintBg(); } catch (e) { alert(e.message); } };
+      body.querySelector('#bgAdd').onclick = () => run(() => api('/api/admin/chat-backgrounds', 'POST', { name: body.querySelector('#bgName').value, url: body.querySelector('#bgUrl').value }));
+      body.querySelectorAll('[data-del]').forEach(x => x.onclick = () => run(() => api('/api/admin/chat-backgrounds/' + x.dataset.del, 'DELETE')));
+    } catch (e) { body.textContent = e.message; }
   }
 
   function setInboxCount(n) { const b = document.getElementById('inboxCount'); if (!b) return; b.textContent = n; b.hidden = !n; }
