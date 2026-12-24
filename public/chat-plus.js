@@ -13,7 +13,7 @@
     const src = URL.createObjectURL(file), img = new Image();
     img.onerror = () => { notify('That photo could not be opened'); done(null); };
     img.onload = () => {
-      const d = open(`<div class="cp-row"><button data-x>Cancel</button><button data-r>Reset crop</button></div><div class="cp-mid"><canvas></canvas></div><div class="cp-row"><input maxlength="1000" placeholder="Add a caption…"><button data-s style="flex:0">Send</button></div>`);
+      const d = open(`<div class="cp-row"><button data-x>Cancel</button><button data-r>Reset crop</button></div><div class="cp-mid"><canvas></canvas></div><div class="cp-row"><input maxlength="1000" placeholder="Add a caption…"><button data-s>Send</button></div>`);
       const c = d.querySelector('canvas'), g = c.getContext('2d'), k = Math.min(1, 1600 / Math.max(img.width, img.height));
       c.width = img.width * k; c.height = img.height * k;
       let box = null, from = null;
@@ -47,9 +47,16 @@
     d.querySelector('img').src = a.href; d.querySelector('button').onclick = () => d.remove();
   }, true);
 
-  function menu(items) {
-    const d = open(items.map((x, i) => `<button data-i="${i}">${x[0]}</button>`).join('') + '<button data-i="-1">Close</button>', true);
-    d.onclick = e => { const b = e.target.closest('button'); if (!b) return; d.remove(); items[b.dataset.i]?.[1](); };
+  const ICONS = [['View profile', 'user'], ['Voice call', 'phone'], ['Video call', 'video'], ['Unmute', 'bell'], ['Mute', 'bell-off'], ['Disappearing', 'timer'], ['Media', 'image'], ['Background', 'brush'], ['Set nickname', 'pencil'], ['Search', 'search'], ['Archive', 'archive'], ['Unarchive', 'archive'], ['Clear', 'eraser']];
+  const head = t => `<div class="sh-head"><b>${t}</b><button data-x aria-label="Close">${ico('x')}</button></div>`;
+  function menu(items, title = 'Conversation') {
+    const icon = l => (ICONS.find(x => l.startsWith(x[0])) || [0, 'check'])[1];
+    const quick = x => /^(View profile|Voice call|Video call)/.test(x[0]);
+    const btn = (x, i) => `<button data-i="${i}" class="${x[0].startsWith('Clear') ? 'danger' : ''}">${ico(icon(x[0]))}<span>${quick(x) ? x[0].replace(/View | call| \(.*/g, '') : esc(x[0])}</span></button>`;
+    const top = items.map((x, i) => quick(x) ? btn(x, i) : '').join(''), rows = items.map((x, i) => quick(x) ? '' : btn(x, i)).join('');
+    const d = open(`<div class="sh-box">${head(esc(title))}${top ? `<div class="sh-quick">${top}</div>` : ''}<div class="sh-list">${rows}</div></div>`);
+    d.classList.add('sheet'); refreshIcons();
+    d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) return d.remove(); const b = e.target.closest('[data-i]'); if (b) { d.remove(); items[b.dataset.i][1](); } };
   }
 
   async function backgrounds(u) {
@@ -67,8 +74,8 @@
     try {
       const { messages } = await api('/api/messages/with/' + encodeURIComponent(u));
       const pics = messages.filter(m => m.kind === 'image'), links = messages.flatMap(m => (m.text || '').match(/https?:\/\/\S+/g) || []);
-      const d = open(`<button>Close</button><div class="cp-grid">${pics.map(m => `<a class="bub-photo" href="${esc(m.imageUrl)}"><img src="${esc(m.imageUrl)}" style="width:100%;aspect-ratio:1;object-fit:cover"></a>`).join('')}</div>${links.map(l => `<a href="${esc(l)}" target="_blank" rel="noopener noreferrer">${esc(l)}</a>`).join('')}${pics.length || links.length ? '' : '<p>No photos or links yet.</p>'}`, true);
-      d.querySelector('button').onclick = () => d.remove();
+      const d = open(`${head('Media and links')}<div class="cp-grid">${pics.map(m => `<a class="bub-photo" href="${esc(m.imageUrl)}"><img src="${esc(m.imageUrl)}" style="width:100%;aspect-ratio:1;object-fit:cover"></a>`).join('')}</div>${links.map(l => `<a href="${esc(l)}" target="_blank" rel="noopener noreferrer">${esc(l)}</a>`).join('')}${pics.length || links.length ? '' : '<p>No photos or links yet.</p>'}`, true);
+      d.querySelector('[data-x]').onclick = () => d.remove(); refreshIcons();
     } catch (e) { notify(e.message); }
   }
 
@@ -88,7 +95,7 @@
         ['Voice call', () => bzCall(u, false)],
         ['Video call', () => bzCall(u, true)],
         [st.muted ? 'Unmute notifications' : 'Mute notifications', () => save({ muted: !st.muted })],
-        ['Disappearing messages: ' + (timers.find(t => t[1] === st.ttl) || timers[0])[0], () => menu(timers.map(t => [t[0], () => save({ ttl: t[1] })]))]
+        ['Disappearing messages: ' + (timers.find(t => t[1] === st.ttl) || timers[0])[0], () => menu(timers.map(t => [t[0], () => save({ ttl: t[1] })]), 'Disappearing messages')]
       ] : []),
       ['View profile (block or report)', () => render('user', u)],
       ['Media and links', () => media(u)],
@@ -104,10 +111,20 @@
     const u = window.__chat, h = $1('#chHead'), log = $1('#chLog'); if (!u || !h || !log) return;
     const s = get(u), name = h.querySelector('.ph-name b');
     if (name && s.nick && name.dataset.nick !== s.nick) { name.dataset.nick = s.nick; name.textContent = s.nick; }
-    if (name && !h.querySelector('#cpMore')) { const b = document.createElement('button'); b.id = 'cpMore'; b.className = 'round bare'; b.textContent = '⋯'; b.setAttribute('aria-label', 'Chat options'); b.onclick = () => options(u); h.append(b); }
-    const bg = s.bg ? `url("${s.bg}") center / cover fixed` : '';
-    if (log.dataset.bg !== bg) { log.dataset.bg = bg; log.style.background = bg; log.style.minHeight = bg ? '80dvh' : ''; }
+    h.querySelectorAll('.ph-av, .ph-name').forEach(el => {
+      el.removeAttribute('data-user'); el.querySelectorAll('[data-user]').forEach(x => x.removeAttribute('data-user'));
+      el.onclick = e => { e.preventDefault(); e.stopPropagation(); options(u); };
+    });
+    wallpaper(s.bg);
     if (s.cleared) log.querySelectorAll('.bub[data-mid]').forEach(b => { if (parseInt(b.dataset.mid.slice(0, 8), 16) * 1000 < s.cleared) b.remove(); });
+  }
+
+  function wallpaper(url) {
+    let w = $1('#cpBg');
+    document.body.classList.toggle('has-bg', !!url);
+    if (!url) return w?.remove();
+    if (!w) { w = document.createElement('div'); w.id = 'cpBg'; document.body.append(w); }
+    if (w.dataset.u !== url) { w.dataset.u = url; w.style.backgroundImage = `url("${url}")`; }
   }
 
   // Chat list: swipe left to delete, right to mark unread
@@ -125,9 +142,19 @@
       if (row.dataset.cp) return; row.dataset.cp = 1;
       let x = null, y = 0, dx = 0;
       row.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; dx = 0; }, { passive: true });
-      row.addEventListener('touchmove', e => { const mx = e.touches[0].clientX - x; if (Math.abs(mx) < Math.abs(e.touches[0].clientY - y)) return; dx = Math.max(-100, Math.min(100, mx)); row.style.transform = `translateX(${dx}px)`; }, { passive: true });
+      row.addEventListener('touchmove', e => { const mx = e.touches[0].clientX - x; if (Math.abs(mx) < Math.abs(e.touches[0].clientY - y)) return; dx = Math.max(-100, Math.min(100, mx)); row.style.transform = `translateX(${dx}px)`; reveal(); }, { passive: true });
+      let under = null;
+      const reset = () => { row.style.transform = ''; under?.remove(); under = null; };
+      function reveal() {
+        if (!under) { under = document.createElement('div'); document.body.append(under); }
+        const r = row.getBoundingClientRect(), side = dx > 0 ? 'mail' : 'trash-2';
+        under.className = 'sw ' + side;
+        Object.assign(under.style, { top: r.top + 'px', height: r.height + 'px', width: Math.abs(dx) + 'px', left: (dx > 0 ? r.left - dx : r.right - dx) + 'px' });
+        if (under.dataset.i !== side) { under.dataset.i = side; under.innerHTML = ico(side); refreshIcons(); }
+      }
+      row.addEventListener('touchcancel', reset);
       row.addEventListener('touchend', () => {
-        row.style.transform = '';
+        reset();
         if (dx < -70 && confirm('Delete this chat from your list on this phone?')) { set(u, { deleted: sig }); inbox(); }
         else if (dx > 70) { set(u, { unread: !get(u).unread }); inbox(); }
       });
@@ -140,7 +167,7 @@
   }
 
   let queued = false;
-  new MutationObserver(() => { if (queued || !phone()) return; queued = true; requestAnimationFrame(() => { queued = false; if (currentView === 'chat') chat(); if (currentView === 'messages') inbox(); }); })
+  new MutationObserver(() => { if (queued || !phone()) return; queued = true; requestAnimationFrame(() => { queued = false; if (currentView !== 'chat') wallpaper(''); if (currentView === 'chat') chat(); if (currentView === 'messages') inbox(); }); })
     .observe(document.getElementById('main') || document.body, { childList: true, subtree: true });
 
   // All screens are registered now, so restore the page the address bar points to
