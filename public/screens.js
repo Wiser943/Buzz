@@ -26,6 +26,8 @@ function sheet(html, cls = '') {
     sh.style.left = left + 'px'; sh.style.width = w + 'px';
     if (A.r.bottom + 6 + h > innerHeight && A.r.top - 6 - h > 0) { sh.style.top = 'auto'; sh.style.bottom = (innerHeight - A.r.top + 6) + 'px'; } else { sh.style.top = Math.max(8, Math.min(A.r.bottom + 6, innerHeight - h - 8)) + 'px'; sh.style.bottom = 'auto'; }
   }
+  if (window.__plain) { l.classList.add('plain'); window.__plain = false; }
+  if (l.matches('.plain,.has-pop')) ['wheel', 'touchmove'].forEach(ev => l.addEventListener(ev, e => { const s = e.target.closest('.bz-sheet'); if (!s || s.scrollHeight <= s.clientHeight) e.preventDefault(); }, { passive: false }));   // page stays still behind a menu
   requestAnimationFrame(() => l.classList.add('open')); return l;
 }
 const item = (id, icon, label, red) => `<button class="sh-item${red ? ' red' : ''}" id="${id}">${ico(icon)}<span>${label}</span></button>`;

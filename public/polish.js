@@ -84,24 +84,6 @@ html.embed #main{margin:0!important;padding:8px!important;width:100%!important;m
 </style>`);
 if(embed){document.documentElement.classList.add('embed')}
 
-function menu(m){
- $('#rx')?.remove();
- document.body.insertAdjacentHTML('beforeend',`<div id="rx">${['❤️','😂','🔥','👏','👍','😮'].map(x=>`<button>${x}</button>`).join('')}<button data-a="reply">Reply</button><button data-a="copy">Copy</button></div>`);
- const text=[...m.childNodes].filter(n=>n.nodeName!=='SMALL').map(n=>n.textContent).join('').trim();
- $('#rx').onclick=async e=>{
-  const b=e.target.closest('button');if(!b)return;$('#rx').remove();
-  if(b.dataset.a==='copy')return navigator.clipboard.writeText(text);
-  if(b.dataset.a==='reply'){const i=$('#chIn');if(i){i.value=`↪ ${text.replace(/\s+/g,' ').slice(0,40)}: `;i.focus()}return}
-  try{const d=await api('/api/messages/react/'+m.dataset.mid,'POST',{emoji:b.textContent});m.dataset.r=d.reactions.join('')}catch(err){notify(err.message)}
- };
-}
-let el,x,y,timer;
-const reset=()=>{clearTimeout(timer);if(el)el.style.transform='';el=null};
-addEventListener('pointerdown',e=>{if(!e.target.closest('#rx'))$('#rx')?.remove();el=e.target.closest('.bub[data-mid]');if(!el)return;x=e.clientX;y=e.clientY;const m=el;timer=setTimeout(()=>{menu(m);reset()},500)});
-addEventListener('pointermove',e=>{if(!el)return;const dx=e.clientX-x;if(Math.abs(dx)>8||Math.abs(e.clientY-y)>8)clearTimeout(timer);if(dx>0&&Math.abs(e.clientY-y)<30)el.style.transform=`translateX(${Math.min(dx,70)}px)`});
-addEventListener('pointerup',e=>{if(el&&e.clientX-x>50)menu(el);reset()});
-addEventListener('pointercancel',reset);
-addEventListener('contextmenu',e=>{const m=e.target.closest('.bub[data-mid]');if(m){e.preventDefault();menu(m)}});
 })();
 /* desktop: header stays at the top on every page */
 if(window===top)document.head.insertAdjacentHTML('beforeend','<style>@media(min-width:901px){body .topbar{position:fixed!important;top:0;left:0;right:0;width:100%;z-index:40}body .main-content{padding-top:calc(var(--tb,58px) + 12px)!important}}</style>');

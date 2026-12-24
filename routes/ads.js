@@ -3,6 +3,9 @@ const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const rateLimit = require('../middleware/rateLimit');
 const Ad = require('../models/Ad');
+const User = require('../models/User');
+// Only verified accounts can host ads.
+const verified = async (req, res, next) => { try { if (await User.exists({ _id: req.user._id, isVerified: true })) return next(); res.status(403).json({ error: 'Only verified users can host ads.' }); } catch (e) { next(e); } };
 const { scan } = require('../services/moderation.service');
 const audit = require('../services/audit');
 // Google AdSense: set ADSENSE_CLIENT (ca-pub-xxxx) and ADSENSE_SLOT to show Google ads in the feed.
@@ -16,7 +19,7 @@ router.get('/config', (_req, res) => {
   // optional separate ad units for the Mod Apps list and the download page; they fall back to ADSENSE_SLOT
   res.json({ adsense: client && slot ? { client, slot, appsSlot: process.env.ADSENSE_SLOT_APPS || slot, downloadSlot: process.env.ADSENSE_SLOT_DOWNLOAD || slot, downloadWait: wait } : null, mods });
 });
-router.post('/', auth, rateLimit({ windowMs: 3600e3, max: 10, by: 'user' }), async (req, res, next) => {
+router.post('/', auth, verified, rateLimit({ windowMs: 3600e3, max: 10, by: 'user' }), async (req, res, next) => {
   try {
     const b = req.body || {}, title = String(b.title || '').trim(), text = String(b.text || '').trim(), ctaUrl = String(b.ctaUrl || '').trim();
     if (title.length < 3 || title.length > 80) return res.status(400).json({ error: 'Title must be 3–80 characters.' });
@@ -32,6 +35,7 @@ router.get('/mine', auth, async (req, res, next) => { try { res.json({ ads: awai
 router.patch('/:id', auth, async (req, res, next) => {
   try {
     const ad = await Ad.findOne({ _id: req.params.id, advertiser: req.user._id }); if (!ad) return res.status(404).json({ error: 'Ad not found.' });
+    if (req.body?.status === 'approved' && !(await User.exists({ _id: req.user._id, isVerified: true }))) return res.status(403).json({ error: 'Only verified users can host ads.' });
     if (req.body?.status === 'paused' && ad.status === 'approved') ad.status = 'paused';
     else if (req.body?.status === 'approved' && ad.status === 'paused') ad.status = 'approved';
     else return res.status(400).json({ error: 'You can only pause or resume an approved ad.' });
@@ -40,8 +44,9 @@ router.patch('/:id', auth, async (req, res, next) => {
 });
 router.get('/serve', async (_req, res, next) => {
   try {
-    const now = new Date(), live = await Ad.find({ status: 'approved', startsAt: { $lte: now }, endsAt: { $gte: now } }).select('title text mediaUrl ctaLabel ctaUrl advertiser').populate('advertiser', 'username displayName avatarUrl isVerified').limit(30);
-    res.json({ ad: live.length ? live[Math.floor(Math.random() * live.length)] : null });
+    const now = new Date(), live = await Ad.find({ status: 'approved', startsAt: { $lte: now }, endsAt: { $gte: now } }).select('title text mediaUrl ctaLabel ctaUrl advertiser').populate('advertiser', 'username displayName avatarUrl isVerified').limit(100);
+    const ok = live.filter(a => a.advertiser?.isVerified);
+    res.json({ ad: ok.length ? ok[Math.floor(Math.random() * ok.length)] : null });
     Ad.updateMany({ status: 'approved', endsAt: { $lt: now } }, { status: 'ended' }).catch(() => {});
   } catch (e) { next(e); }
 });

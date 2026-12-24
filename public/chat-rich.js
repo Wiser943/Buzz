@@ -195,7 +195,28 @@
       target = b; startX = e.clientX; startY = e.clientY;
       timer = setTimeout(() => { if (target === b) { const m = window.bzMsgCache.get(b.dataset.mid); if (m) bzMessageMenu(b, m, ctx); } }, 420);
     });
-    log.addEventListener('pointermove', e => { if (target && (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10)) clear(); });
+    /* swipe right on a message = reply; press and hold = menu */
+    let sw = null, sx = 0, sy = 0, dx = 0;
+    const drop = () => { if (sw) { sw.style.transform = ''; sw = null; } dx = 0; };
+    log.addEventListener('pointerdown', e => {
+      drop(); if (log.classList.contains('selecting') || e.button !== 0 || e.target.closest('.bub-play,[data-u]')) return;
+      sw = e.target.closest('.bub[data-mid]:not(.removed)'); sx = e.clientX; sy = e.clientY;
+    });
+    log.addEventListener('pointermove', e => {
+      if (target && (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10)) clear();
+      if (!sw) return;
+      const x = e.clientX - sx;
+      if (Math.abs(e.clientY - sy) > 30) return drop();
+      dx = Math.max(0, Math.min(x, 80)); sw.style.transform = dx > 8 ? `translateX(${dx}px)` : '';
+    });
+    log.addEventListener('pointerup', () => {
+      if (sw && dx > 50) {
+        const m = window.bzMsgCache.get(sw.dataset.mid);
+        if (m) ctx.composer?.setReply({ id: m._id, name: String(m.sender?._id ?? m.sender) === String(ctx.me) ? 'You' : (m.sender?.displayName || m.sender?.username || ctx.otherName || 'Member'), text: m.kind === 'audio' ? 'Voice message' : m.text });
+      }
+      drop();
+    });
+    log.addEventListener('pointercancel', drop);
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => log.addEventListener(ev, clear));
     log.addEventListener('contextmenu', e => {
       const b = e.target.closest('.bub[data-mid]'); if (!b) return;

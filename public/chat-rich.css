@@ -127,6 +127,21 @@
 .bz-sheet.pop .msgm .react-pick,.bz-sheet.pop .react-more{width:32px;height:32px;font-size:18px}
 @media(max-width:900px){
  .bz-sheet .msgm .sh-item{padding:14px 6px;gap:20px;border:0}
- body[data-view=messages] .ib-chips [data-f=requests]{border-top:1px solid #2f3336}
- body[data-xv=chat] .toast{top:12px;bottom:auto}
 }
+
+/* fixes: hidden elements, swipe, toast, menu highlight, side spacing */
+.pin-banner[hidden],.chat-mic[hidden],.chat-send[hidden]{display:none!important}
+.chat-log .bub{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .12s}
+.chat-bar .chat-plus{background:#000!important;color:#fff!important}
+.chat-bar .chat-mic{background:none!important;color:#fff!important}
+body .ib-chips button,body .ib-chips button:is(.on,:focus,:active){border:0!important;outline:0!important;box-shadow:none!important;background:none!important;-webkit-tap-highlight-color:transparent}
+body .ib-chips button.on,body .ib-chips button:focus{color:#12d979!important}
+@media(max-width:900px){
+ body:is([data-xv=chat],[data-xv=groupChat]) .main-content{padding-left:0!important;padding-right:0!important}
+ body:is([data-xv=chat],[data-xv=groupChat]) :is(#chLog,#chBar){margin-left:0!important;margin-right:0!important}
+ body:is([data-xv=chat],[data-xv=groupChat]) #chLog{padding-left:8px!important;padding-right:8px!important}
+ body:is([data-xv=chat],[data-xv=groupChat]) #chBar{padding-left:8px!important;padding-right:8px!important}
+ body:is([data-xv=chat],[data-xv=groupChat]) #main .sub-head{padding-left:8px;padding-right:8px}
+ body[data-xv=chat] .toast{top:12px!important;bottom:auto!important;height:auto!important;background:#3e4e5a!important;color:#fff!important}
+}
+@media(min-width:901px){body .main-content>*{margin-left:auto!important;margin-right:auto!important;width:100%}}

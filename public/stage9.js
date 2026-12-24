@@ -35,7 +35,7 @@ async function blockUser(username) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.more-btn[data-post]'); if (!b) return;
-  e.stopPropagation(); window.__anchor = { r: b.getBoundingClientRect(), t: Date.now() }; if (b.dataset.author === myName()) return ownPostSheet(b.dataset.post);
+  e.stopPropagation(); window.__plain = true; window.__anchor = { r: b.getBoundingClientRect(), t: Date.now() }; if (b.dataset.author === myName()) return ownPostSheet(b.dataset.post);
   const art = b.closest('article'), fl = art?.querySelector('.follow-link'), following = !!fl && /Following/i.test(fl.textContent), text = (art?.querySelector('.post-text')?.textContent || '').trim(), url = location.origin + '/post/' + b.dataset.post;
   window.__anchor = { r: b.getBoundingClientRect(), t: Date.now() };
   const copy = (t, m) => { closeSheets(); (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => notify(m), () => notify('Could not copy')); };
