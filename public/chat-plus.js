@@ -13,7 +13,8 @@
     const src = URL.createObjectURL(file), img = new Image();
     img.onerror = () => { notify('That photo could not be opened'); done(null); };
     img.onload = () => {
-      const d = open(`<div class="cp-row"><button data-x>Cancel</button><button data-r>Reset crop</button></div><div class="cp-mid"><canvas></canvas></div><div class="cp-row"><input maxlength="1000" placeholder="Add a caption…"><button data-s>Send</button></div>`);
+      const d = open(`<div class="pe-box"><div class="pe-top"><button data-x aria-label="Cancel">${ico('x')}</button><b>Send photo</b><button data-r aria-label="Reset crop">${ico('rotate-ccw')}</button></div><div class="cp-mid"><canvas></canvas></div>${file.type === 'image/gif' ? '' : `<small>${ico('crop')} Drag on the photo to crop</small>`}<div class="pe-bar"><label>${ico('smile')}<input maxlength="1000" placeholder="Add a caption…"></label><button data-s aria-label="Send">${ico('send')}</button></div></div>`);
+      d.classList.add('pe'); refreshIcons();
       const c = d.querySelector('canvas'), g = c.getContext('2d'), k = Math.min(1, 1600 / Math.max(img.width, img.height));
       c.width = img.width * k; c.height = img.height * k;
       let box = null, from = null;
@@ -28,6 +29,7 @@
       const end = v => { d.remove(); URL.revokeObjectURL(src); done(v); };
       d.querySelector('[data-x]').onclick = () => end(null);
       d.querySelector('[data-r]').onclick = () => { box = null; draw(); };
+      d.querySelector('input').onkeydown = e => { if (e.key === 'Enter') d.querySelector('[data-s]').click(); if (e.key === 'Escape') end(null); };
       d.querySelector('[data-s]').onclick = () => {
         const caption = d.querySelector('input').value.trim();
         if (!box || box[2] < 20 || box[3] < 20) return end({ file, caption });
@@ -55,8 +57,9 @@
     const btn = (x, i) => `<button data-i="${i}" class="${x[0].startsWith('Clear') ? 'danger' : ''}">${ico(icon(x[0]))}<span>${quick(x) ? x[0].replace(/View | call| \(.*/g, '') : esc(x[0])}</span></button>`;
     const top = items.map((x, i) => quick(x) ? btn(x, i) : '').join(''), rows = items.map((x, i) => quick(x) ? '' : btn(x, i)).join('');
     const d = open(`<div class="sh-box">${head(esc(title))}${top ? `<div class="sh-quick">${top}</div>` : ''}<div class="sh-list">${rows}</div></div>`);
-    d.classList.add('sheet'); refreshIcons();
+    d.classList.add('sheet'); if (!phone()) d.classList.add('side'); refreshIcons();
     d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) return d.remove(); const b = e.target.closest('[data-i]'); if (b) { d.remove(); items[b.dataset.i][1](); } };
+    return d;
   }
 
   async function backgrounds(u) {
@@ -90,7 +93,7 @@
     let st; try { st = await api('/api/chat/settings/' + encodeURIComponent(u)); } catch (e) { st = null; }
     const save = async v => { try { await api('/api/chat/settings/' + encodeURIComponent(u), 'POST', v); notify('Saved'); } catch (e) { notify(e.message); } };
     const timers = [['Off', 0], ['24 hours', 86400], ['7 days', 604800], ['90 days', 7776000]];
-    menu([
+    const panel = menu([
       ...(st ? [
         ['Voice call', () => bzCall(u, false)],
         ['Video call', () => bzCall(u, true)],
@@ -105,6 +108,12 @@
       [s.archived ? 'Unarchive' : 'Archive', () => { set(u, { archived: !s.archived }); render('messages'); }],
       ['Clear conversation', () => { if (confirm('Clear this chat on this phone?')) { set(u, { cleared: Date.now() }); render('chat', u); } }]
     ]);
+    if (phone()) return;
+    try {
+      const { messages } = await api('/api/messages/with/' + encodeURIComponent(u));
+      const pics = messages.filter(m => m.kind === 'image').slice(-9).reverse();
+      if (pics.length) panel.querySelector('.sh-box').insertAdjacentHTML('beforeend', `<p>Shared photos</p><div class="cp-grid sq">${pics.map(m => `<a class="bub-photo" href="${esc(m.imageUrl)}"><img src="${esc(m.imageUrl)}" alt="Photo"></a>`).join('')}</div>`);
+    } catch {}
   }
 
   function chat() {
@@ -124,7 +133,9 @@
     document.body.classList.toggle('has-bg', !!url);
     if (!url) return w?.remove();
     if (!w) { w = document.createElement('div'); w.id = 'cpBg'; document.body.append(w); }
-    if (w.dataset.u !== url) { w.dataset.u = url; w.style.backgroundImage = `url("${url}")`; }
+    const col = $1('#chLog')?.parentElement.getBoundingClientRect();
+    Object.assign(w.style, phone() || !col ? { left: '0', width: '100%' } : { left: col.left + 'px', width: col.width + 'px' });
+    if (w.dataset.u !== url) { w.dataset.u = url; w.style.backgroundImage = `linear-gradient(rgba(0,0,0,.4), rgba(0,0,0,.4)), url("${url}")`; }
   }
 
   // Chat list: swipe left to delete, right to mark unread
@@ -140,6 +151,17 @@
       const title = row.querySelector('.cv-t b'); if (s.nick && title && title.textContent !== s.nick) title.textContent = s.nick;
       if (last) last.style.fontWeight = s.unread ? '800' : '';
       if (row.dataset.cp) return; row.dataset.cp = 1;
+      const unread = () => { set(u, { unread: !get(u).unread }); inbox(); };
+      const remove = () => { if (confirm('Delete this chat from your list on this device?')) { set(u, { deleted: sig }); inbox(); } };
+      if (!phone()) {
+        row.insertAdjacentHTML('beforeend', `<span class="hov"><span role="button" title="Mark unread">${ico('mail')}</span><span role="button" title="Delete">${ico('trash-2')}</span></span>`);
+        row.querySelectorAll('.hov [role]').forEach((b, i) => b.onclick = e => { e.preventDefault(); e.stopPropagation(); (i ? remove : unread)(); });
+        row.addEventListener('contextmenu', e => {
+          e.preventDefault();
+          menu([['Mark as unread or read', unread], [get(u).archived ? 'Unarchive' : 'Archive', () => { set(u, { archived: !get(u).archived }); inbox(); }], ['Clear or delete chat', remove]], 'Chat');
+        });
+        refreshIcons();
+      }
       let x = null, y = 0, dx = 0;
       row.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; dx = 0; }, { passive: true });
       row.addEventListener('touchmove', e => { const mx = e.touches[0].clientX - x; if (Math.abs(mx) < Math.abs(e.touches[0].clientY - y)) return; dx = Math.max(-100, Math.min(100, mx)); row.style.transform = `translateX(${dx}px)`; reveal(); }, { passive: true });
@@ -167,8 +189,10 @@
   }
 
   let queued = false;
-  new MutationObserver(() => { if (queued || !phone()) return; queued = true; requestAnimationFrame(() => { queued = false; if (currentView !== 'chat') wallpaper(''); if (currentView === 'chat') chat(); if (currentView === 'messages') inbox(); }); })
+  new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (currentView !== 'chat') wallpaper(''); if (currentView === 'chat') chat(); if (currentView === 'messages') inbox(); }); })
     .observe(document.getElementById('main') || document.body, { childList: true, subtree: true });
+
+  addEventListener('resize', () => { if (currentView === 'chat') chat(); });
 
   // All screens are registered now, so restore the page the address bar points to
   if (/^\/(messages|inbox|v)(\/|$)/.test(location.pathname)) fromLocation();
