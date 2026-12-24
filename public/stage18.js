@@ -8,22 +8,35 @@ DYN.push([/^\/inbox\/g\/([a-f0-9]{24})$/i, 'groupChat', a => '/inbox/g/' + a]);
 const dlabel = d => { const x = new Date(d), n = new Date(); return x.toDateString() === n.toDateString() ? x.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : x.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
 const groupAv = (cls = 'md') => `<div class="av ${cls} grp">${ico('users')}</div>`;
 const myId = async () => localStorage.getItem('buzzerId') || (await loadMe())?.user?._id;
+window.groupAv = groupAv; window.myId = myId;
 
 /* ---------- inbox ---------- */
+const FILTERS = [['all', 'message-circle', 'All'], ['unread', 'mail', 'Unread'], ['dm', 'user', 'Direct'], ['groups', 'users', 'Groups'], ['requests', 'inbox', 'Requests']];
 S.messages = {
-  html() { return `<div class="sub-head"><button class="round bare" id="back" aria-label="Back">${ico('arrow-left')}</button><b>Inbox</b><button class="round bare ring" id="newChat" aria-label="New chat">${ico('plus')}</button></div><div class="ib-search">${ico('search')}<input id="ibQ" placeholder="Search" autocomplete="off"></div><div class="ib-chips" id="ibChips"><button data-f="all" class="on">All</button><button data-f="unread">Unread</button><button data-f="groups">Groups</button></div><button class="ai-card" id="aiCard" hidden><span class="ai-logo">B</span><span class="ai-t"><b>AI Assistant</b><small>Let’s Talk</small></span>${ico('arrow-right')}</button><div id="mList"><div class="feed-loading">Loading…</div></div>`; },
+  html() {
+    const filters = FILTERS.map(([k, icn, label]) => `<button data-f="${k}" class="${k === 'all' ? 'on' : ''}">${ico(icn)}<span>${label}</span>${k === 'all' ? `<i class="ck-right">${ico('check')}</i>` : ''}</button>`).join('');
+    const actions = `<div class="ib-divider"></div><button class="ib-action" data-act="settings">${ico('settings')}<span>Settings</span></button><button class="ib-action" data-act="readall">${ico('check-check')}<span>Mark all as read</span></button>`;
+    return `<div class="sub-head"><button class="round bare" id="back" aria-label="Back">${ico('arrow-left')}</button><b>Inbox</b><button class="round bare ring" id="newChat" aria-label="New chat">${ico('plus')}</button></div><div class="ib-search">${ico('search')}<input id="ibQ" placeholder="Search" autocomplete="off"></div><div class="ib-chips" id="ibChips">${filters}${actions}</div><button class="ai-card" id="aiCard" hidden><span class="ai-logo">B</span><span class="ai-t"><b>AI Assistant</b><small>Let’s Talk</small></span>${ico('arrow-right')}</button><div id="mList"><div class="feed-loading">Loading…</div></div>`;
+  },
   async wire() {
     $('#back').onclick = back; $('#newChat').onclick = () => render('newChat'); $('#aiCard').onclick = () => render('assistant'); api('/api/ai/status').then(st => { if (st.enabled) $('#aiCard').hidden = false; }).catch(() => {});
     let all = [], f = 'all', q = '';
     const draw = () => {
       const list = $('#mList'); if (!list) return;
-      const rows = all.filter(c => (f === 'all' || (f === 'unread' && c.unread) || (f === 'groups' && c.isGroup)) && (!q || ((c.isGroup ? c.name : (c.user.displayName + ' ' + c.user.username)) + ' ' + (c.lastMessage || '')).toLowerCase().includes(q)));
-      list.innerHTML = rows.length ? rows.map(c => `<div class="cv" data-k="${c.isGroup ? 'g' : 'u'}" data-id="${c.isGroup ? c.id : esc(c.user.username)}">${c.isGroup ? groupAv() : userAv(c.user, 'md')}<div class="cv-t"><b>${esc(c.isGroup ? c.name : (c.user.displayName || c.user.username))}${c.isGroup ? '' : vb(c.user)}</b><small class="${c.unread ? 'strong' : ''}">${c.isGroup && c.lastMessage ? esc((c.mine ? 'You' : c.lastSenderName || 'Someone') + ': ') : c.mine ? 'You: ' : ''}${esc(c.lastMessage || '')}</small></div><div class="cv-r"><small>${c.lastAt ? dlabel(c.lastAt) : ''}</small>${c.unread ? `<i class="dot">${c.unread}</i>` : ''}</div></div>`).join('') : `<div class="notif-empty">${all.length ? 'No conversations match.' : 'No conversations yet. Tap + to start one.'}</div>`;
+      const rows = all.filter(c => (f === 'all' || (f === 'unread' && c.unread) || (f === 'dm' && !c.isGroup) || (f === 'groups' && c.isGroup) || f === 'requests') && (!q || ((c.isGroup ? c.name : (c.user.displayName + ' ' + c.user.username)) + ' ' + (c.lastMessage || '')).toLowerCase().includes(q)));
+      list.innerHTML = rows.length ? rows.map(c => `<div class="cv" data-k="${c.isGroup ? 'g' : 'u'}" data-id="${c.isGroup ? c.id : esc(c.user.username)}">${c.isGroup ? groupAv() : userAv(c.user, 'md')}<div class="cv-t"><b>${esc(c.isGroup ? c.name : (c.user.displayName || c.user.username))}${c.isGroup ? '' : vb(c.user)}</b><small class="${c.unread ? 'strong' : ''}">${c.isGroup && c.lastMessage ? esc((c.mine ? 'You' : c.lastSenderName || 'Someone') + ': ') : c.mine ? 'You: ' : ''}${esc(c.lastMessage || '')}</small></div><div class="cv-r"><small>${c.lastAt ? dlabel(c.lastAt) : ''}</small>${c.unread ? `<i class="dot">${c.unread}</i>` : ''}</div></div>`).join('') : `<div class="notif-empty">${all.length ? (f === 'requests' ? 'Message requests are not available yet.' : 'No conversations match.') : 'No conversations yet. Tap + to start one.'}</div>`;
       list.querySelectorAll('.cv').forEach(e => e.onclick = () => e.dataset.k === 'g' ? render('groupChat', e.dataset.id) : render('chat', e.dataset.id)); refreshIcons();
     };
     const load = async () => { try { all = (await api('/api/messages/conversations')).conversations; draw(); } catch (e) { if ($('#mList') && !all.length) errBox($('#mList'), e); } };
     $('#ibQ').oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
-    document.querySelectorAll('#ibChips button').forEach(b => b.onclick = () => { f = b.dataset.f; document.querySelectorAll('#ibChips button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    document.querySelectorAll('#ibChips button[data-f]').forEach(b => b.onclick = () => {
+      f = b.dataset.f;
+      document.querySelectorAll('#ibChips button[data-f]').forEach(x => { const on = x === b; x.classList.toggle('on', on); const ck = x.querySelector('.ck-right'); if (on && !ck) x.insertAdjacentHTML('beforeend', `<i class="ck-right">${ico('check')}</i>`); else if (!on) x.querySelector('.ck-right')?.remove(); });
+      refreshIcons(); draw();
+      document.querySelector('#ibChips')?.classList.remove('xopen');
+    });
+    $('#ibChips [data-act=settings]')?.addEventListener('click', () => render('settings'));
+    $('#ibChips [data-act=readall]')?.addEventListener('click', async () => { try { await api('/api/messages/read-all', 'POST'); notify('All caught up'); await load(); updateBadges?.(); } catch (e) { notify(e.message); } });
     await load(); const t = setInterval(() => { if (currentView !== 'messages') return clearInterval(t); load(); }, 15000);
   }
 };
@@ -55,11 +68,14 @@ S.newGroup = {
 
 /* ---------- group chat ---------- */
 S.groupChat = {
-  html() { return `<div class="sub-head" id="gcHead"><button class="round bare" id="back" aria-label="Back">${ico('arrow-left')}</button></div><div class="chat-log" id="chLog"></div><div class="chat-bar" id="chBar"></div>`; },
+  html() { return `<div class="sub-head" id="gcHead"><button class="round bare" id="back" aria-label="Back">${ico('arrow-left')}</button></div><div class="pin-banner" id="pinBanner" hidden></div><div class="chat-log" id="chLog"></div><div class="chat-bar" id="chBar"></div>`; },
   async wire(id) {
     window.__gchat = id; $('#back').onclick = () => render('messages');
-    const log = $('#chLog'), me = String(await myId()); let last = null, timer, members = [], group = null;
-    const bub = m => { const mine = String(m.sender?._id) === me; return `<div data-mid="${m._id}" data-r="${(m.reactions || []).map(x => x.emoji).join('')}" class="bub ${mine ? 'me' : ''}">${mine ? '' : `<span class="bub-n" data-u="${esc(m.sender?.username || '')}">${esc(m.sender?.displayName || m.sender?.username || 'Member')}</span>`}${esc(m.text)}<small>${new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>`; };
+    const log = $('#chLog'), me = String(await myId()); let last = null, timer, members = [], group = null, composer = null;
+    const jump = mid => { const el = log.querySelector(`.bub[data-mid="${mid}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); } else notify('Scroll up to find that message'); };
+    const ctx = { isGroup: true, me, log, get composer() { return composer; }, onPinChange: msg => bzSetPinBanner($('#pinBanner'), msg, jump) };
+    const bub = m => bzBubble(m, me, { group: true });
+    bzWireChatLog(log, ctx);
     const info = () => {
       const owner = String(group.owner) === me;
       sheet(`<h3 class="sh-title">${esc(group.name)} · ${members.length} members</h3><div class="gi-list">${members.map(u => `<div class="ct" data-u="${esc(u.username)}">${userAv(u, 'sm')}<span><b>${esc(u.displayName || u.username)}${vb(u)}</b><small>@${esc(u.username)}${String(u._id) === String(group.owner) ? ' · owner' : ''}</small></span>${owner && String(u._id) !== me ? `<button class="pill rm" data-u="${esc(u.username)}">Remove</button>` : ''}</div>`).join('')}</div>${owner ? `<button class="purchase" id="giAdd">${ico('user-plus')}Add people</button>` : ''}<button class="purchase danger" id="giLeave">${ico('log-out')}Leave group</button>`); refreshIcons();
@@ -81,11 +97,19 @@ S.groupChat = {
       if (first) {
         group = d.group; members = d.members;
         $('#gcHead').innerHTML = `<button class="round bare" id="back">${ico('arrow-left')}</button><div class="ph-av">${groupAv('sm')}</div><div class="ph-name" id="gcInfo"><b>${esc(group.name)}</b><small>${group.count} members · tap for info</small></div>`; $('#back').onclick = () => render('messages'); $('#gcInfo').onclick = info;
-        $('#chBar').innerHTML = `<input id="chIn" maxlength="2000" placeholder="Message…" autocomplete="off"><button id="chSend">${ico('send')}</button>`; refreshIcons();
-        const send = async () => { const t = $('#chIn').value.trim(); if (!t) return; $('#chIn').value = ''; try { await api(`/api/messages/groups/${id}/messages`, 'POST', { text: t }); await pull(); } catch (e) { notify(e.message); $('#chIn').value = t; } };
-        $('#chSend').onclick = send; $('#chIn').onkeydown = e => { if (e.key === 'Enter') send(); };
+        composer = bzComposer($('#chBar'), {
+          isGroup: true,
+          onSend: async (text, replyTo) => { await api(`/api/messages/groups/${id}/messages`, 'POST', { text, replyTo }); await pull(); },
+          onSendAudio: async (audioUrl, duration, replyTo) => { await api(`/api/messages/groups/${id}/messages`, 'POST', { kind: 'audio', audioUrl, duration, replyTo }); await pull(); }
+        });
+        bzSetPinBanner($('#pinBanner'), d.pinnedMessage, jump);
       }
-      if (d.messages.length) { log.querySelector('.notif-empty')?.remove(); log.insertAdjacentHTML('beforeend', d.messages.map(bub).join('')); last = d.messages[d.messages.length - 1].createdAt; log.querySelectorAll('.bub-n').forEach(n => n.onclick = () => n.dataset.u && render('user', n.dataset.u)); window.scrollTo(0, document.body.scrollHeight); }
+      if (d.messages.length) {
+        bzRemember(d.messages);
+        log.querySelector('.notif-empty')?.remove(); log.insertAdjacentHTML('beforeend', d.messages.map(bub).join(''));
+        bzWireAudios(log);
+        last = d.messages[d.messages.length - 1].createdAt; log.querySelectorAll('.bub-n').forEach(n => n.onclick = () => n.dataset.u && render('user', n.dataset.u)); window.scrollTo(0, document.body.scrollHeight);
+      }
       else if (first) log.innerHTML = '<div class="notif-empty">Say hello to the group 👋</div>';
     }
     try { await pull(true); } catch (e) { errBox(log, e); return; }

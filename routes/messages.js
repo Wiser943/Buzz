@@ -12,6 +12,16 @@ const mongoose = require('mongoose');
 router.use(auth);
 const card = 'username displayName avatarUrl isVerified';
 const keyOf = (a, b) => [String(a), String(b)].sort().join(':');
+const REACTS = ['👍', '❤️', '😂', '🔥', '🎉', '😮', '😢', '👎'];
+// Strip a deleted-for-all message down to a placeholder, and drop anything deleted-for-me for this viewer.
+function visible(messages, me) {
+  return messages.filter(m => !m.deletedFor?.some(id => String(id) === String(me))).map(m => {
+    if (!m.deletedForAll) return m;
+    const o = m.toObject ? m.toObject() : m;
+    return { ...o, text: '', audioUrl: '', reactions: [], replyTo: undefined };
+  });
+}
+async function findPinned(conversationId) { return Message.findOne({ conversation: conversationId, pinned: true }); }
 // Only people who follow you AND whom you follow can be messaged (matches the app's rule).
 async function canMessage(me, other) {
   const [a, b, blocked, o] = await Promise.all([
@@ -30,13 +40,66 @@ async function contactIds(meId) {
 router.post('/react/:id', async (req, res, next) => {
   try {
     const emoji = String(req.body.emoji || '');
-    if (!['❤️', '😂', '🔥', '👏', '👍', '😮'].includes(emoji)) return res.status(400).json({ error: 'Unknown reaction.' });
+    if (!REACTS.includes(emoji)) return res.status(400).json({ error: 'Unknown reaction.' });
     const m = await Message.findById(req.params.id);
     if (!m || !(await Conversation.exists({ _id: m.conversation, participants: req.user._id }))) return res.status(404).json({ error: 'Message not found.' });
     const mine = x => String(x.user) === String(req.user._id), had = m.reactions.some(x => mine(x) && x.emoji === emoji);
     m.reactions = m.reactions.filter(x => !mine(x));
     if (!had) m.reactions.push({ user: req.user._id, emoji });
-    await m.save(); res.json({ reactions: m.reactions.map(x => x.emoji) });
+    await m.save(); res.json({ reactions: m.reactions });
+  } catch (e) { next(e); }
+});
+// ----- Edit / delete / pin a single message (works for both DMs and group chats) -----
+router.patch('/message/:id', async (req, res, next) => {
+  try {
+    const m = await Message.findById(req.params.id);
+    if (!m || !(await Conversation.exists({ _id: m.conversation, participants: req.user._id }))) return res.status(404).json({ error: 'Message not found.' });
+    if (String(m.sender) !== String(req.user._id)) return res.status(403).json({ error: 'You can only edit your own messages.' });
+    if (m.kind === 'audio' || m.deletedForAll) return res.status(400).json({ error: 'This message cannot be edited.' });
+    const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+    if (!text || text.length > 2000) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
+    if (scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
+    m.text = text; m.edited = true; await m.save();
+    res.json({ message: m });
+  } catch (e) { next(e); }
+});
+router.delete('/message/:id', async (req, res, next) => {
+  try {
+    const m = await Message.findById(req.params.id);
+    if (!m || !(await Conversation.exists({ _id: m.conversation, participants: req.user._id }))) return res.status(404).json({ error: 'Message not found.' });
+    const all = req.query.all === '1';
+    if (all) {
+      if (String(m.sender) !== String(req.user._id)) return res.status(403).json({ error: 'You can only delete your own messages for everyone.' });
+      m.deletedForAll = true; m.pinned = false; await m.save();
+      const conv = await Conversation.findById(m.conversation);
+      if (conv && String(conv.lastMessageId) === String(m._id)) { conv.lastMessage = 'This message was deleted'; await conv.save(); }
+      return res.json({ ok: true, deletedForAll: true, message: m });
+    }
+    if (!m.deletedFor.some(id => String(id) === String(req.user._id))) { m.deletedFor.push(req.user._id); await m.save(); }
+    res.json({ ok: true, deletedForAll: false });
+  } catch (e) { next(e); }
+});
+router.post('/pin/:id', async (req, res, next) => {
+  try {
+    const m = await Message.findById(req.params.id);
+    if (!m || !(await Conversation.exists({ _id: m.conversation, participants: req.user._id }))) return res.status(404).json({ error: 'Message not found.' });
+    if (m.deletedForAll) return res.status(400).json({ error: 'This message was deleted.' });
+    const pin = !m.pinned;
+    if (pin) await Message.updateMany({ conversation: m.conversation, pinned: true }, { pinned: false });
+    m.pinned = pin; await m.save();
+    res.json({ pinned: pin, message: m });
+  } catch (e) { next(e); }
+});
+// Mark every message across every conversation the user is in as read.
+router.post('/read-all', async (req, res, next) => {
+  try {
+    const convs = await Conversation.find({ participants: req.user._id }).select('_id isGroup');
+    const dmIds = convs.filter(c => !c.isGroup).map(c => c._id), groupIds = convs.filter(c => c.isGroup).map(c => c._id);
+    await Promise.all([
+      dmIds.length ? Message.updateMany({ conversation: { $in: dmIds }, sender: { $ne: req.user._id }, read: false }, { read: true }) : null,
+      groupIds.length ? Message.updateMany({ conversation: { $in: groupIds }, sender: { $ne: req.user._id }, readBy: { $ne: req.user._id } }, { $addToSet: { readBy: req.user._id } }) : null
+    ]);
+    res.json({ ok: true });
   } catch (e) { next(e); }
 });
 router.get('/contacts', async (req, res, next) => {
@@ -64,22 +127,34 @@ router.get('/with/:username', async (req, res, next) => {
     if (req.query.after && !isNaN(Date.parse(req.query.after))) q.createdAt = { $gt: new Date(req.query.after) };
     const messages = conv ? await Message.find(q).sort({ createdAt: 1 }).limit(200) : [];
     if (conv) await Message.updateMany({ conversation: conv._id, sender: other._id, read: false }, { read: true });
-    res.json({ user: other, messages, canMessage: await canMessage(req.user._id, other._id) });
+    res.json({ user: other, messages: visible(messages, req.user._id), pinnedMessage: conv ? await findPinned(conv._id) : null, canMessage: await canMessage(req.user._id, other._id) });
   } catch (e) { next(e); }
 });
+// A text message needs text; a voice note needs an uploaded audioUrl (from POST /api/uploads/audio) and its duration in seconds.
+function readBody(req) {
+  const kind = req.body.kind === 'audio' ? 'audio' : 'text';
+  const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+  const audioUrl = kind === 'audio' && typeof req.body.audioUrl === 'string' ? req.body.audioUrl.trim() : '';
+  const duration = kind === 'audio' ? Math.max(0, Math.min(600, Number(req.body.duration) || 0)) : 0;
+  const rt = req.body.replyTo;
+  const replyTo = rt && mongoose.isValidObjectId(rt.messageId) ? { messageId: rt.messageId, name: String(rt.name || '').slice(0, 60), text: String(rt.text || '').slice(0, 140) } : undefined;
+  return { kind, text, audioUrl, duration, replyTo };
+}
 router.post('/with/:username', rateLimit({ windowMs: 60000, max: 40, by: 'user', message: 'You are sending messages too fast.' }), async (req, res, next) => {
   try {
-    const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
-    if (!text || text.length > 2000) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
+    const { kind, text, audioUrl, duration, replyTo } = readBody(req);
+    if (kind === 'text' && (!text || text.length > 2000)) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
+    if (kind === 'audio' && !audioUrl) return res.status(400).json({ error: 'Upload the recording first.' });
     const other = await User.findOne({ username: String(req.params.username).toLowerCase() }).select('_id');
     if (!other) return res.status(404).json({ error: 'User not found.' });
     if (!(await canMessage(req.user._id, other._id))) return res.status(403).json({ error: 'You can only message users who follow you and whom you follow.' });
     const key = keyOf(req.user._id, other._id);
     const conv = await Conversation.findOneAndUpdate({ key }, { $setOnInsert: { key, participants: [req.user._id, other._id] } }, { upsert: true, new: true });
-    if (scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
-    const message = await Message.create({ conversation: conv._id, sender: req.user._id, text });
-    stream.push(other._id, 'message', { from: req.user.username, text: text.slice(0, 80) });
-    conv.lastMessage = text.slice(0, 120); conv.lastSender = req.user._id; conv.lastAt = message.createdAt; await conv.save();
+    if (kind === 'text' && scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
+    const message = await Message.create({ conversation: conv._id, sender: req.user._id, kind, text, audioUrl, duration, replyTo });
+    const preview = kind === 'audio' ? '🎤 Voice message' : text.slice(0, 120);
+    stream.push(other._id, 'message', { from: req.user.username, text: kind === 'audio' ? 'Voice message' : text.slice(0, 80) });
+    conv.lastMessage = preview; conv.lastMessageId = message._id; conv.lastSender = req.user._id; conv.lastAt = message.createdAt; await conv.save();
     res.status(201).json({ message });
   } catch (e) { next(e); }
 });
@@ -114,18 +189,20 @@ router.get('/groups/:id', async (req, res, next) => {
     if (req.query.after && !isNaN(Date.parse(req.query.after))) q.createdAt = { $gt: new Date(req.query.after) };
     const [messages, members] = await Promise.all([Message.find(q).sort({ createdAt: 1 }).limit(200).populate('sender', card), req.query.after ? [] : User.find({ _id: { $in: g.participants } }).select(card)]);
     await Message.updateMany({ conversation: g._id, sender: { $ne: req.user._id }, readBy: { $ne: req.user._id } }, { $addToSet: { readBy: req.user._id } });
-    res.json({ group: { id: g._id, name: g.name, owner: g.owner, count: g.participants.length }, members, messages });
+    res.json({ group: { id: g._id, name: g.name, owner: g.owner, count: g.participants.length }, members, messages: visible(messages, req.user._id), pinnedMessage: await findPinned(g._id) });
   } catch (e) { next(e); }
 });
 router.post('/groups/:id/messages', rateLimit({ windowMs: 60000, max: 40, by: 'user', message: 'You are sending messages too fast.' }), async (req, res, next) => {
   try {
     const g = await groupFor(req, res); if (!g) return;
-    const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
-    if (!text || text.length > 2000) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
-    if (scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
-    const message = await Message.create({ conversation: g._id, sender: req.user._id, text, readBy: [req.user._id] });
-    g.lastMessage = text.slice(0, 120); g.lastSender = req.user._id; g.lastSenderName = req.user.displayName || req.user.username; g.lastAt = message.createdAt; await g.save();
-    g.participants.forEach(p => { if (String(p) !== String(req.user._id)) stream.push(p, 'message', { from: req.user.username, text: text.slice(0, 80), group: g.name }); });
+    const { kind, text, audioUrl, duration, replyTo } = readBody(req);
+    if (kind === 'text' && (!text || text.length > 2000)) return res.status(400).json({ error: 'Message must be 1–2000 characters.' });
+    if (kind === 'audio' && !audioUrl) return res.status(400).json({ error: 'Upload the recording first.' });
+    if (kind === 'text' && scan(text).reject) return res.status(400).json({ error: 'Your message contains disallowed words.' });
+    const message = await Message.create({ conversation: g._id, sender: req.user._id, kind, text, audioUrl, duration, replyTo, readBy: [req.user._id] });
+    const preview = kind === 'audio' ? '🎤 Voice message' : text.slice(0, 120);
+    g.lastMessage = preview; g.lastMessageId = message._id; g.lastSender = req.user._id; g.lastSenderName = req.user.displayName || req.user.username; g.lastAt = message.createdAt; await g.save();
+    g.participants.forEach(p => { if (String(p) !== String(req.user._id)) stream.push(p, 'message', { from: req.user.username, text: kind === 'audio' ? 'Voice message' : text.slice(0, 80), group: g.name }); });
     res.status(201).json({ message });
   } catch (e) { next(e); }
 });

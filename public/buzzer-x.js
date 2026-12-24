@@ -71,7 +71,7 @@
     const f = document.createElement('button'); f.className = 'xfilter'; f.textContent = 'All ▾';
     f.onclick = () => { chips.classList.toggle('xopen'); };
     head.querySelector('b').textContent = 'Chat'; head.insertBefore(f, head.querySelector('#newChat'));
-    chips.addEventListener('click', e => { const c = e.target.closest('button'); if (c) { f.textContent = c.textContent + ' ▾'; chips.classList.remove('xopen'); } });
+    chips.addEventListener('click', e => { const c = e.target.closest('button[data-f]'); if (c) f.textContent = c.querySelector('span')?.textContent + ' ▾'; if (e.target.closest('button')) chips.classList.remove('xopen'); });
   }
   function chat(isDm) {
     const log = document.querySelector('#chLog'), name = document.querySelector('#main .ph-name b');

@@ -164,21 +164,33 @@ screens.messages = {
   }
 };
 screens.chat = {
-  html() { return `<div class="sub-head" id="chHead"><button class="round bare" id="back">${ico('arrow-left')}</button></div><div class="chat-log" id="chLog"></div><div class="chat-bar" id="chBar"></div>`; },
+  html() { return `<div class="sub-head" id="chHead"><button class="round bare" id="back">${ico('arrow-left')}</button></div><div class="pin-banner" id="pinBanner" hidden></div><div class="chat-log" id="chLog"></div><div class="chat-bar" id="chBar"></div>`; },
   async wire(u) {
     window.__chat = u; $('#back').onclick = back;
-    const log = $('#chLog'), me = localStorage.getItem('buzzerId') || (await loadMe())?.user?._id; let last = null, timer;
-    const bub = m => `<div data-mid="${m._id}" data-r="${(m.reactions || []).map(x => x.emoji).join('')}" class="bub ${String(m.sender) === String(me) ? 'me' : ''}">${esc(m.text)}<small>${new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>`;
+    const log = $('#chLog'), me = localStorage.getItem('buzzerId') || (await loadMe())?.user?._id; let last = null, timer, otherName = u, composer = null;
+    const jump = id => { const el = log.querySelector(`.bub[data-mid="${id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); } else notify('Scroll up to find that message'); };
+    const ctx = { isGroup: false, me, otherName: u, log, get composer() { return composer; }, onPinChange: msg => bzSetPinBanner($('#pinBanner'), msg, jump) };
+    const bub = m => bzBubble(m, me);
+    bzWireChatLog(log, ctx);
     async function pull(first) {
       const d = await api('/api/messages/with/' + encodeURIComponent(u) + (last ? '?after=' + encodeURIComponent(last) : ''));
       if (window.__chat !== u) return;
       if (first) {
+        otherName = d.user.displayName || d.user.username; ctx.otherName = otherName;
         $('#chHead').innerHTML = `<button class="round bare" id="back">${ico('arrow-left')}</button><div class="ph-av" data-user="${esc(d.user.username)}">${userAv(d.user, 'sm')}</div><div class="ph-name"><b>${esc(d.user.displayName)}${vb(d.user)}</b><small>@${esc(d.user.username)}</small></div>`; $('#back').onclick = back; $('#chHead [data-user]').onclick = () => render('user', u);
-        $('#chBar').innerHTML = d.canMessage ? `<input id="chIn" maxlength="2000" placeholder="Message…" autocomplete="off"><button id="chSend">${ico('send')}</button>` : '<span class="muted">You can only message users who follow you and whom you follow.</span>'; refreshIcons();
-        if (d.canMessage) { const send = async () => { const t = $('#chIn').value.trim(); if (!t) return; $('#chIn').value = ''; try { await api('/api/messages/with/' + encodeURIComponent(u), 'POST', { text: t }); await pull(); } catch (e) { notify(e.message); $('#chIn').value = t; } }; $('#chSend').onclick = send; $('#chIn').onkeydown = e => { if (e.key === 'Enter') send(); }; }
+        composer = bzComposer($('#chBar'), {
+          canMessage: d.canMessage,
+          onSend: async (text, replyTo) => { await api('/api/messages/with/' + encodeURIComponent(u), 'POST', { text, replyTo }); await pull(); },
+          onSendAudio: async (audioUrl, duration, replyTo) => { await api('/api/messages/with/' + encodeURIComponent(u), 'POST', { kind: 'audio', audioUrl, duration, replyTo }); await pull(); }
+        });
+        bzSetPinBanner($('#pinBanner'), d.pinnedMessage, jump);
       }
-      if (d.messages.length) { log.insertAdjacentHTML('beforeend', d.messages.map(bub).join('')); last = d.messages[d.messages.length - 1].createdAt; window.scrollTo(0, document.body.scrollHeight); }
-      else if (first) log.innerHTML = '<div class="notif-empty">Say hello 👋</div>';
+      if (d.messages.length) {
+        bzRemember(d.messages);
+        log.insertAdjacentHTML('beforeend', d.messages.map(bub).join(''));
+        bzWireAudios(log);
+        last = d.messages[d.messages.length - 1].createdAt; window.scrollTo(0, document.body.scrollHeight);
+      } else if (first) log.innerHTML = '<div class="notif-empty">Say hello 👋</div>';
       if (first && d.messages.length) log.firstChild?.classList?.contains('notif-empty') && log.firstChild.remove();
     }
     try { await pull(true); } catch (e) { errBox(log, e); return; }

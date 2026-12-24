@@ -7,6 +7,7 @@ const S = new mongoose.Schema({
   owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   lastSenderName: { type: String, default: '' },
   lastMessage: { type: String, default: '' },
+  lastMessageId: { type: mongoose.Schema.Types.ObjectId, ref: 'Message' },
   lastSender: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   lastAt: { type: Date, default: Date.now }
 }, { timestamps: true });

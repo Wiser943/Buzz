@@ -14,6 +14,9 @@ const videoTypes = new Map([
 const audioTypes = new Map([
   ['audio/mpeg', '.mp3'], ['audio/mp3', '.mp3'], ['audio/wav', '.wav'], ['audio/x-wav', '.wav'], ['audio/mp4', '.m4a'], ['audio/x-m4a', '.m4a'], ['audio/aac', '.aac'], ['audio/ogg', '.ogg'], ['audio/webm', '.weba']
 ]);
+// Browsers (MediaRecorder in particular) often report a type with codec parameters, e.g. "audio/webm;codecs=opus".
+// Normalize to the bare mimetype so it still matches the allow-lists below and everywhere else `file.mimetype` is read.
+const baseType = m => String(m || '').split(';')[0].trim().toLowerCase();
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadRoot),
   filename: (_req, file, cb) => {
@@ -23,6 +26,7 @@ const storage = multer.diskStorage({
 });
 function fileFilter(allowVideo, allowAudio) {
   return (_req, file, cb) => {
+    file.mimetype = baseType(file.mimetype);
     if (allowAudio) return cb(audioTypes.has(file.mimetype) ? null : new Error('Unsupported audio type. Use MP3, WAV, M4A, AAC or OGG.'), audioTypes.has(file.mimetype));
     const isVideo = videoTypes.has(file.mimetype);
     if (isVideo && allowVideo && _req.user && typeof _req.user.canUploadVideo === 'function' && !_req.user.canUploadVideo()) return cb(new Error('Video uploads require active Premium or Sports Verified status.'));
