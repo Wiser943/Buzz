@@ -139,7 +139,7 @@
     document.body.classList.toggle('has-bg', !!url);
     if (!url) return w?.remove();
     if (!w) { w = document.createElement('div'); w.id = 'cpBg'; document.body.append(w); }
-    const col = $1('#chLog')?.parentElement.getBoundingClientRect();
+    const col = $1('#chLog')?.getBoundingClientRect();
     Object.assign(w.style, phone() || !col ? { left: '0', width: '100%' } : { left: col.left + 'px', width: col.width + 'px' });
     if (w.dataset.u !== url) { w.dataset.u = url; w.style.backgroundImage = `linear-gradient(rgba(0,0,0,.4), rgba(0,0,0,.4)), url("${url}")`; }
   }

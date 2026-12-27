@@ -13,7 +13,16 @@
     const share = c.video && navigator.mediaDevices?.getDisplayMedia && matchMedia('(min-width: 901px)').matches;
     const flip = c.video && matchMedia('(pointer: coarse)').matches;
     c.ui.innerHTML = `<div class="call-top"><button data-min aria-label="Minimise">${ico('minimize-2')}</button><div><b></b><small>${ringing ? 'Incoming call' : 'Connecting…'}</small></div><button data-full aria-label="Full screen">${ico('maximize')}</button></div><div class="cp-mid"><video data-them autoplay playsinline></video></div><video data-me autoplay playsinline muted></video><div class="call-bar">${ringing ? btn('yes', 'phone', 'Answer', 'go') + btn('no', 'phone-off', 'Decline', 'stop') : btn('mute', 'mic', 'Mute') + (c.video ? btn('cam', 'video', 'Camera') : '') + (flip ? btn('flip', 'switch-camera', 'Flip') : '') + (share ? btn('share', 'screen-share', 'Share') : '') + btn('no', 'phone-off', 'End', 'stop')}</div>`;
-    c.ui.querySelector('b').textContent = title; document.body.append(c.ui); refreshIcons();
+    c.ui.querySelector('b').textContent = title.replace(/^(Video calling|Calling) @/, '').replace(/ is (video )?calling$/, '');
+    if (!ringing) c.ui.querySelector('small').textContent = 'Calling…';
+    const face = document.createElement('div'); face.className = 'call-face'; face.textContent = c.peer[0].toUpperCase();
+    c.ui.querySelector('.cp-mid').prepend(face);
+    api('/api/profile/' + encodeURIComponent(c.peer)).then(d => {
+      const u = d.user || {}, src = u.avatarUrl || u.avatar;
+      if (u.displayName) c.ui.querySelector('b').textContent = u.displayName;
+      if (src) { const i = new Image(); i.alt = ''; i.onload = () => face.replaceChildren(i); i.src = src; }
+    }).catch(() => {});
+    document.body.append(c.ui); refreshIcons();
     const on = (k, fn) => { const el = c.ui.querySelector(`[data-${k}]`); if (el) el.onclick = e => { e.stopPropagation(); Promise.resolve(fn(el)).catch(err => notify(err.message)); }; };
     const toggle = (el, tracks) => tracks?.forEach(t => { t.enabled = !t.enabled; el.classList.toggle('off', !t.enabled); });
     on('no', () => end());
@@ -50,7 +59,7 @@
     media.getTracks().forEach(t => c.pc.addTrack(t, media));
     c.pc.ontrack = e => { c.ui.querySelector('[data-them]').srcObject = e.streams[0]; };
     c.pc.onconnectionstatechange = () => { if (c.pc.connectionState === 'connected') {
-      clearTimeout(c.timer); if (c.clock) return;
+      clearTimeout(c.timer); c.ui.classList.add('live'); if (c.clock) return;
       const from = Date.now(), tick = () => { const n = Math.floor((Date.now() - from) / 1000); c.ui.querySelector('small').textContent = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
       tick(); c.clock = setInterval(tick, 1000);
     } if (c.pc.connectionState === 'failed' && call === c) end(true, 'Call could not connect on this network'); };

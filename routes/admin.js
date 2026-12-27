@@ -417,4 +417,18 @@ router.post('/arena-banner', async (req, res, next) => { try {
   res.json({ ok: true });
 } catch (e) { next(e); } });
 
+router.post('/role-label', async (req, res, next) => { try {
+  const u = await require('../models/User').findOne({ username: String(req.body.username || '').replace('@', '').trim().toLowerCase() }).select('_id');
+  const role = String(req.body.role || '');
+  if (!u || !['', 'Verified coach', 'Verified scout', 'Verified journalist'].includes(role)) return res.status(400).json({ error: 'Check the username and label.' });
+  await require('../models/ProfileExtra').updateOne({ user: u._id }, { $set: { role } }, { upsert: true });
+  res.json({ ok: true });
+} catch (e) { next(e); } });
+
+router.get('/mod-apps', async (_req, res) => res.json({ on: await require('../services/gate').refresh(true) }));
+router.post('/mod-apps', async (req, res, next) => { try {
+  await require('../models/Setting').updateOne({ key: 'modApps' }, { $set: { value: req.body.on === true } }, { upsert: true });
+  res.json({ on: await require('../services/gate').refresh(true) });
+} catch (e) { next(e); } });
+
 module.exports = router;

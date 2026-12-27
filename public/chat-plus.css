@@ -77,3 +77,16 @@ body.has-bg .app-shell,body.has-bg #chLog{background:transparent!important}
 .cp.call.mini .cp-mid{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0}
 .cp.call.mini video[data-me],.cp.call.mini .call-top button,.cp.call.mini .call-bar button:not(.stop):not(.go){display:none}
 .call-top svg{width:22px;height:22px;flex:none}
+/* WhatsApp-style call screen */
+.cp.call{padding:0;gap:0;background:#0b141a;overflow:hidden}
+.cp.call .call-top{position:relative;z-index:2;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 10px}
+.call-top b{font-size:22px;font-weight:600}.call-top small{font-size:14px}
+.call-face{width:160px;height:160px;border-radius:50%;background:#2a3942;display:flex;align-items:center;justify-content:center;font-size:64px;overflow:hidden}
+.cp .call-face img{width:100%;height:100%;object-fit:cover}
+.cp.call video[data-them]{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+.cp.call:not(.vid) video[data-them],.cp.call:not(.live) video[data-them]{opacity:0}
+.cp.call.vid.live .call-face{display:none}
+.cp.call video[data-me]{position:absolute;right:14px;bottom:130px;z-index:2;width:104px;aspect-ratio:3/4;object-fit:cover;border-radius:14px}
+.cp.call .call-bar{position:relative;z-index:2;background:#1f2c34;border-radius:28px 28px 0 0;padding:18px 12px calc(18px + env(safe-area-inset-bottom,0px));gap:18px}
+.call-bar svg{background:#2a3942}
+.cp.call.mini .call-face{display:none}

@@ -240,6 +240,11 @@
       body.innerHTML = `<div class="adm-card"><h3>Add a chat background</h3><input id="bgName" placeholder="Name" maxlength="30"> <input id="bgUrl" placeholder="https://… image link"> <button id="bgAdd">Add</button></div>` +
         items.map(b => `<div class="adm-list-item"><img src="${esc(b.url)}" style="width:54px;height:96px;object-fit:cover;border-radius:8px"><b>${esc(b.name)}</b><button data-del="${b._id}">Remove</button></div>`).join('');
       body.insertAdjacentHTML('afterbegin', '<div class="adm-card"><h3>Arena banner</h3><input id="arImg" placeholder="Image link (https://…)"> <input id="arLink" placeholder="Click-through link"> <button id="arSave">Publish</button><p>Leave both empty and publish to remove it.</p></div>');
+      body.insertAdjacentHTML('afterbegin', '<div class="adm-card"><h3>Role label</h3><input id="rlUser" placeholder="Username"> <select id="rlRole"><option value="">No label</option><option>Verified coach</option><option>Verified scout</option><option>Verified journalist</option></select> <button id="rlSave">Save</button></div>');
+      body.querySelector('#rlSave').onclick = async () => { try { await api('/api/admin/role-label', 'POST', { username: body.querySelector('#rlUser').value, role: body.querySelector('#rlRole').value }); alert('Saved'); } catch (e) { alert(e.message); } };
+      const mod = await api('/api/admin/mod-apps');
+      body.insertAdjacentHTML('afterbegin', `<div class="adm-card"><h3>Mod Apps section: ${mod.on ? 'ON (Google ads are off)' : 'OFF'}</h3><button id="modSw">Turn ${mod.on ? 'off' : 'on'}</button></div>`);
+      body.querySelector('#modSw').onclick = async () => { try { await api('/api/admin/mod-apps', 'POST', { on: !mod.on }); paintBg(); } catch (e) { alert(e.message); } };
       body.querySelector('#arSave').onclick = async () => { try { await api('/api/admin/arena-banner', 'POST', { image: body.querySelector('#arImg').value, link: body.querySelector('#arLink').value }); alert('Banner saved'); } catch (e) { alert(e.message); } };
       const run = async f => { try { await f(); paintBg(); } catch (e) { alert(e.message); } };
       body.querySelector('#bgAdd').onclick = () => run(() => api('/api/admin/chat-backgrounds', 'POST', { name: body.querySelector('#bgName').value, url: body.querySelector('#bgUrl').value }));

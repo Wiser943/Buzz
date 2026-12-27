@@ -35,9 +35,12 @@
     try { const d = await api('/api/pfx/recap/' + encodeURIComponent(name)); sheet(`<b>${d.year} recap</b>` + d.stats.map(([k, v]) => `<div class="px-row">${k}<b>${v}</b></div>`).join('')); }
     catch (e) { notify(e.message); }
   }
-  const FIELDS = { status: 'Match-day status (24 hours)', rival: 'Rival team', goatPlayer: 'GOAT player', goatCoach: 'GOAT coach', goatMoment: 'GOAT moment', fanSince: 'Fan since', jersey: 'Favourite jersey', interests: 'Interests', askMe: 'Ask me about', music: 'Profile music link', booking: 'Booking link', events: 'Events link', sponsor: 'Sponsor link', shop: 'Shop or affiliate link' };
-  const isLink = k => ['music', 'booking', 'events', 'sponsor', 'shop'].includes(k);
-  const details = i => Object.entries(FIELDS).filter(([k]) => i[k]).map(([k, t]) => isLink(k)
+  const FIELDS = { status: 'Match-day status (24 hours)', rival: 'Rival team', goatPlayer: 'GOAT player', goatCoach: 'GOAT coach', goatMoment: 'GOAT moment', fanSince: 'Fan since', jersey: 'Favourite jersey', interests: 'Interests', askMe: 'Ask me about', dreamTeam: 'Dream team', countdown: 'Countdown to', countdownDate: 'Countdown date (YYYY-MM-DD)', frame: 'Avatar frame (gold, green or fire)', website: 'Website', link2: 'Second link', music: 'Profile music link', booking: 'Booking link', events: 'Events link', sponsor: 'Sponsor link', shop: 'Shop or affiliate link' };
+  const isLink = k => ['music', 'booking', 'events', 'sponsor', 'shop', 'website', 'link2'].includes(k);
+  const days = d => { const n = Math.ceil((new Date(d) - Date.now()) / 864e5); return isNaN(n) ? '' : n > 0 ? `${n} days` : n === 0 ? 'Today' : 'Done'; };
+  const details = i => Object.entries(FIELDS).filter(([k]) => i[k] && !['countdownDate', 'frame'].includes(k)).map(([k, t]) => k === 'music' && /\.(mp3|m4a|ogg|wav)(\?|$)/i.test(i[k])
+    ? `<audio controls preload="none" style="width:100%" src="${esc(i[k])}"></audio>`
+    : k === 'countdown' ? `<div class="px-row">${esc(i[k])}<b>${days(i.countdownDate)}</b></div>` : isLink(k)
     ? `<a class="px-row" href="${esc(i[k])}" target="_blank" rel="noopener noreferrer">${t.replace(' link', '')}<b>Open</b></a>`
     : `<div class="px-row">${t.replace(' (24 hours)', '')}<b>${esc(i[k])}</b></div>`).join('');
   function editInfo(i) {
@@ -68,7 +71,7 @@
     } catch (e) { notify(e.message); }
   }
   async function add() {
-    const view = currentView, tabs = document.querySelector('#main .profile-tabs');
+    const view = currentView, tabs = document.querySelector('#main .profile-pills');
     if (busy || !['user', 'profile'].includes(view) || !tabs || tabs.parentElement.querySelector('.px')) return;
     const path = location.pathname, name = view === 'profile' ? myName() : decodeURIComponent(path.split('/').pop());
     if (!name) return;
@@ -83,7 +86,11 @@
         + (d.pinned || []).map(p => `<button class="px-pin" data-post="${p._id}">${ico('pin')}<span>${line(p)}</span></button>`).join('')
         + (d.teams?.length ? `<div class="px-badges">${d.teams.map(t => `<span>${ico('shield')}${esc(t)}</span>`).join('')}</div>` : '')
         + `<div class="px-own"><button data-qr>${ico('qr-code')}QR code</button><button data-recap>${ico('calendar')}Recap</button>${!d.own && token() ? `<button data-bell>${ico('bell')}<i>${d.alert ? 'Alerts on' : 'Notify me'}</i></button>` : ''}</div>`
+        + (d.role ? `<div class="px-badges"><span>${ico('badge-check')}${esc(d.role)}</span></div>` : '')
+        + (d.game ? `<div class="px-row">Game rank<b>#${d.game.rank} · ${d.game.points} pts</b></div><div class="px-badges">${d.game.trophies.map(t => `<span>${ico('trophy')}${t}</span>`).join('')}${!d.own && token() ? `<button data-duel>${ico('swords')}Challenge</button>` : ''}</div>` : '')
+        + [['Fan clubs', d.clubs], ['Prediction leagues', d.leagues]].filter(x => x[1]?.length).map(([t, l]) => `<div class="px-row">${t}<b>${l.map(esc).join(', ')}</b></div>`).join('')
         + details(d.info || {})
+        + `<div class="px-badges">${['Great analyst', 'Good sport', 'Top fan'].filter(t => !d.own || d.endorse?.[t]).map(t => `<button data-end="${t}">${ico('thumbs-up')}${t} ${d.endorse?.[t] || ''}</button>`).join('')}</div>`
         + (!d.own && token() ? `<div class="px-own"><button data-wave>${ico('hand')}Wave</button><button data-vs>${ico('swords')}Compare</button></div>` : '')
         + (d.own ? `<div class="px-own"><button data-info>${ico('pencil')}Details</button><button data-hist>${ico('calendar-days')}Activity</button><button data-dl>${ico('download')}My data</button></div>` : '')
         + (d.own ? `<div class="px-own"><button data-teams>${ico('shield')}Teams</button><button data-words>${ico('filter')}Filters</button></div>` : '')
@@ -95,7 +102,15 @@
       if (bell) bell.onclick = async () => { try { const { on } = await api('/api/pfx/alerts/' + encodeURIComponent(name), 'POST'); bell.querySelector('i').textContent = on ? 'Alerts on' : 'Notify me'; } catch (e) { notify(e.message); } };
       const act = (k, fn) => { const el = box.querySelector(`[data-${k}]`); if (el) el.onclick = fn; };
       act('wave', async () => { try { await api('/api/pfx/wave/' + encodeURIComponent(name), 'POST'); notify('Wave sent'); } catch (e) { notify(e.message); } });
+      act('duel', async () => { try { await api('/api/pfx/wave/' + encodeURIComponent(name), 'POST', { challenge: true }); notify('Challenge sent'); } catch (e) { notify(e.message); } });
+      const ring = tabs.parentElement.parentElement?.querySelector('.pf-ring');
+      if (ring) ring.dataset.frame = String(d.info?.frame || '').toLowerCase();
       act('vs', () => compare(name)); act('info', () => editInfo(d.info || {})); act('hist', history); act('dl', download);
+      box.querySelectorAll('[data-end]').forEach(b => b.onclick = async () => {
+        if (d.own) return;
+        if (!token()) return authOpen('login');
+        try { await api('/api/pfx/endorse/' + encodeURIComponent(name), 'POST', { tag: b.dataset.end }); box.remove(); } catch (e) { notify(e.message); }
+      });
       if (d.own) { box.querySelector('[data-teams]').onclick = () => editList('Up to 3 favourite teams', 'teams', d.teams); box.querySelector('[data-words]').onclick = () => editList('Words to block in comments on your posts', 'words', d.words); }
       if (d.own) { box.querySelector('[data-pins]').onclick = () => pins(d.recent); box.querySelector('[data-priv]').onclick = () => privacy(d.privacy); }
     } catch {}
@@ -115,4 +130,34 @@
     if (banner.image) { const i = document.createElement('img'); i.src = banner.image; i.alt = 'Arena banner'; el.append(i); } else el.textContent = banner.link;
     row.before(el);
   }, 700);
+
+  // Posts / Comments / Reels / Blogs filters on profiles
+  document.addEventListener('click', async e => {
+    const pill = e.target.closest('.profile-pills button'); if (!pill) return;
+    const row = pill.parentElement, feed = document.getElementById('profileFeed'); if (!feed) return;
+    const kind = [...row.children].indexOf(pill), path = location.pathname;
+    const name = currentView === 'profile' ? myName() : decodeURIComponent(path.split('/').pop());
+    row.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === pill));
+    row.dataset.kind = kind;
+    feed.innerHTML = '<div class="feed-loading">Loading…</div>';
+    const current = () => feed.isConnected && row.dataset.kind === String(kind) && location.pathname === path;
+    const label = (t, n) => { pill.textContent = `${t} - ${n}`; };
+    try {
+      if (kind === 1) {
+        const { comments } = await api('/api/pfx/comments/' + encodeURIComponent(name));
+        if (!current()) return;
+        label('Comments', comments.length);
+        feed.innerHTML = comments.map(c => `<button class="px-com" data-c="${c.post}">${esc(c.text)}</button>`).join('') || '<div class="feed-empty">No comments yet.</div>';
+        feed.querySelectorAll('[data-c]').forEach(b => b.onclick = () => render('post', b.dataset.c));
+        return;
+      }
+      const all = await postsOf(name);
+      if (!current()) return;
+      const list = kind === 2 ? all.filter(p => p.mediaType === 'video') : kind === 4 ? all.filter(p => p.isRepost) : kind === 3 ? all.filter(p => (p.text || '').length > 600) : all.sort((a, b) => !!b.pinned - !!a.pinned);
+      const title = ['Posts', 'Comments', 'Reels', 'Blogs', 'Reposts'][kind];
+      label(title, list.length);
+      feed.innerHTML = list.map(feedCard).join('') || `<div class="feed-empty">No ${title.toLowerCase()} yet.</div>`;
+      wireFeed(feed); refreshIcons();
+    } catch (err) { if (current()) feed.innerHTML = '<div class="feed-empty">Could not load. Tap again.</div>'; }
+  });
 })();

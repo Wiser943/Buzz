@@ -1,0 +1,9 @@
+body.two-pane .main-content{padding-left:300px!important}
+#cpList{position:fixed;bottom:0;width:300px;overflow-y:auto;z-index:15;background:#000;border-right:1px solid #2f3336;padding:10px 8px;box-sizing:border-box}
+#cpList>b{display:block;font-size:20px;padding:4px 8px 12px}
+#cpList button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:12px;color:inherit;font:inherit;text-align:left;padding:10px 8px;cursor:pointer}
+#cpList button:hover,#cpList button.on{background:#16181c}
+#cpList .av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;background:#2a2d31}
+#cpList span{flex:1;min-width:0}
+#cpList small{display:block;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cpList i{font-style:normal;font-size:11px;background:#1d9bf0;color:#fff;border-radius:10px;padding:2px 7px}

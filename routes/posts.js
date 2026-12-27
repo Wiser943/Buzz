@@ -49,6 +49,11 @@ router.get('/', optionalAuth, async (req, res, next) => {
       query.author = { $in: ids.filter(id => String(id) !== String(_portal)) };
     }
     if (mongoose.isValidObjectId(req.query.community)) query.community = req.query.community;
+    if (req.query.author) {
+      const who = await require('../models/User').findOne({ username: String(req.query.author).toLowerCase() }).select('_id');
+      if (!who || hidden.some(h => String(h) === String(who._id))) return res.json({ posts: [], nextCursor: null });
+      query.author = who._id;
+    }
     const cur = String(req.query.before || '').match(/^r(\d+)_([a-f0-9]{24})_(\d+)$/);
     if (req.query.rank === '1' && req.query.feed !== 'following' && (!req.query.before || cur)) {
       const from = cur ? Number(cur[1]) : 0, since = cur ? Number(cur[3]) : Date.now();

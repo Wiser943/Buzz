@@ -39,11 +39,11 @@ router.get('/recap/:username', optionalAuth, async (req, res, next) => { try {
   res.json({ year, stats: [['Posts', posts.length], ['Likes received', posts.reduce((n, p) => n + (p.likes?.length || 0), 0)], ['Comments', comments], ['Predictions', preds.length], ['Correct calls', preds.filter(p => p.points > 0).length]] });
 } catch (e) { next(e); } });
 
-const TEXT = ['status', 'rival', 'goatPlayer', 'goatCoach', 'goatMoment', 'fanSince', 'jersey', 'interests', 'askMe'];
-const LINKS = ['music', 'booking', 'events', 'sponsor', 'shop'];
+const TEXT = ['status', 'rival', 'goatPlayer', 'goatCoach', 'goatMoment', 'fanSince', 'jersey', 'interests', 'askMe', 'dreamTeam', 'countdown', 'countdownDate', 'frame'];
+const LINKS = ['music', 'booking', 'events', 'sponsor', 'shop', 'website', 'link2'];
 router.post('/info', auth, async (req, res, next) => { try {
   const info = {};
-  for (const k of TEXT) info[k] = String(req.body[k] || '').trim().slice(0, 80);
+  for (const k of TEXT) info[k] = String(req.body[k] || '').trim().slice(0, k === 'dreamTeam' ? 300 : 80);
   for (const k of LINKS) { const v = String(req.body[k] || '').trim(); if (v && !/^https:\/\/[^\s"'<>]{1,300}$/.test(v)) return res.status(400).json({ error: 'Links must start with https://' }); info[k] = v; }
   const old = await Extra.findOne({ user: req.user._id }).lean();
   await Extra.updateOne({ user: req.user._id }, { $set: { info, statusAt: info.status === old?.info?.status ? old?.statusAt : new Date() } }, { upsert: true });
@@ -54,7 +54,7 @@ router.post('/wave/:username', auth, async (req, res, next) => { try {
   if (await Block.exists({ $or: [{ blocker: req.user._id, blocked: u._id }, { blocker: u._id, blocked: req.user._id }] })) return res.status(403).json({ error: 'You cannot wave at this person.' });
   const N = require('../models/Notification');
   if (await N.exists({ user: u._id, actor: req.user._id, type: 'wave', createdAt: { $gt: new Date(Date.now() - 864e5) } })) return res.status(429).json({ error: 'You already waved today.' });
-  await N.create({ user: u._id, actor: req.user._id, type: 'wave', text: 'waved at you' }); res.json({ ok: true });
+  await N.create({ user: u._id, actor: req.user._id, type: 'wave', text: req.body?.challenge ? 'challenged you to beat their game score' : 'waved at you' }); res.json({ ok: true });
 } catch (e) { next(e); } });
 router.get('/me/history', auth, async (req, res, next) => { try {
   const posts = await Post.find({ author: req.user._id, status: 'published' }).sort({ _id: -1 }).limit(2000).select('text createdAt').lean();
@@ -68,6 +68,22 @@ router.get('/me/export', auth, async (req, res, next) => { try {
     User.findById(id).select('username displayName bio email createdAt').lean(), Post.find({ author: id }).select('text media createdAt').lean(),
     Comment.find({ author: id }).select('text createdAt').lean(), Prediction.find({ user: id }).lean(), Extra.findOne({ user: id }).select('teams words info').lean()]);
   res.json({ user, posts, comments, predictions, extra });
+} catch (e) { next(e); } });
+
+router.get('/comments/:username', optionalAuth, async (req, res, next) => { try {
+  const u = await byName(req.params.username); if (!u) return res.json({ comments: [] });
+  if (req.user && await Block.exists({ $or: [{ blocker: req.user._id, blocked: u._id }, { blocker: u._id, blocked: req.user._id }] })) return res.json({ comments: [] });
+  const all = await Comment.find({ author: u._id }).sort({ _id: -1 }).limit(50).populate({ path: 'post', select: 'status visibility' }).lean();
+  res.json({ comments: all.filter(c => c.post?.status === 'published' && c.post.visibility === 'public').map(c => ({ text: c.text, post: c.post._id })) });
+} catch (e) { next(e); } });
+
+router.post('/endorse/:username', auth, async (req, res, next) => { try {
+  const u = await byName(req.params.username), tag = String(req.body.tag);
+  if (!u || String(u._id) === String(req.user._id) || !['Great analyst', 'Good sport', 'Top fan'].includes(tag)) return res.status(400).json({ error: 'You cannot endorse that.' });
+  if (await Block.exists({ $or: [{ blocker: req.user._id, blocked: u._id }, { blocker: u._id, blocked: req.user._id }] })) return res.status(403).json({ error: 'You cannot endorse this person.' });
+  const key = tag + ':' + req.user._id, has = await Extra.exists({ user: u._id, endorse: key });
+  await Extra.updateOne({ user: u._id }, has ? { $pull: { endorse: key } } : { $addToSet: { endorse: key } }, { upsert: true });
+  res.json({ on: !has });
 } catch (e) { next(e); } });
 
 router.get('/:username', optionalAuth, async (req, res, next) => { try {
@@ -98,6 +114,18 @@ router.get('/:username', optionalAuth, async (req, res, next) => { try {
   const info = { ...(x?.info || {}) };
   if (!own && Date.now() - (x?.statusAt || 0) > 864e5) delete info.status;
   out.info = info;
+  out.role = x?.role || '';
+  const League = require('../models/League'), Membership = require('../models/Membership');
+  const [full, leagues, clubs] = await Promise.all([
+    User.findById(u._id).select('gamePoints').lean(),
+    League.find({ members: u._id }).select('name').limit(5).lean(),
+    Membership.find({ user: u._id }).populate('community', 'name').limit(8).lean()
+  ]);
+  const points = full?.gamePoints || 0;
+  out.game = points ? { points, rank: 1 + await User.countDocuments({ gamePoints: { $gt: points } }), trophies: [[100, 'Bronze'], [500, 'Silver'], [2000, 'Gold']].filter(t => points >= t[0]).map(t => t[1] + ' trophy') } : null;
+  out.leagues = own ? leagues.map(l => l.name) : [];
+  out.clubs = clubs.map(c => c.community?.name).filter(Boolean);
+  out.endorse = (x?.endorse || []).reduce((n, k) => { const t = k.split(':')[0]; n[t] = (n[t] || 0) + 1; return n; }, {});
   if (own || privacy.showRecord !== false) Object.assign(out, { badges, record: { total: preds.length, correct, streak, points: preds.reduce((n, p) => n + p.points, 0) } });
   if (own) {
     out.privacy = { allowMessages: privacy.allowMessages || 'mutual', allowCalls: privacy.allowCalls || 'everyone', showRecord: privacy.showRecord !== false };

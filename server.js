@@ -17,6 +17,7 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 if (process.env.UPLOAD_DIR) app.use('/uploads', express.static(process.env.UPLOAD_DIR));
 // icons are served from our own server (the old unpkg CDN link made /admin hang when the CDN was slow or blocked)
 app.use('/', require('./routes/site'));
+app.use(require('./services/gate').middleware);
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'lucide', 'dist', 'umd'), { maxAge: '7d' }));
 app.get('/ads.txt', (_req, res) => {
   const c = require('./services/shell').adsenseClient();
@@ -106,7 +107,7 @@ if (process.env.MONGODB_URI) {
         const due = await ModApp.find({ status: 'scheduled', publishAt: { $lte: new Date() } }).limit(20);
         for (const a of due) {
           const r = await ModApp.updateOne({ _id: a._id, status: 'scheduled' }, { status: 'published' });
-          if (r.modifiedCount) push.notifyTopic('apps', { title: 'New mod: ' + a.title, body: String((a.modFeatures || [])[0] || a.description || 'Tap to see the details and download.').slice(0, 110), url: '/apps/' + a.slug, tag: 'mod-' + a._id, image: a.logoUrl || undefined }).catch(() => {});
+          if (r.modifiedCount && await require('./services/gate').refresh()) push.notifyTopic('apps', { title: 'New mod: ' + a.title, body: String((a.modFeatures || [])[0] || a.description || 'Tap to see the details and download.').slice(0, 110), url: '/apps/' + a.slug, tag: 'mod-' + a._id, image: a.logoUrl || undefined }).catch(() => {});
         }
       } catch (e) { console.error('[apps] scheduler:', e.message); }
     }, 60e3).unref();

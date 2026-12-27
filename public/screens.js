@@ -11,7 +11,7 @@ const myName = () => localStorage.getItem('buzzerUsername') || '';
 const back = () => history.length > 1 ? history.back() : render('home');
 let meUser = null, meStats = { followers: 0, following: 0 };
 async function loadMe() { if (!token()) return null; try { const r = await fetch('/api/profile/me', { headers: headers(false) }); if (!r.ok) return null; const d = await r.json(); meUser = d.user; meStats = d.stats; return d; } catch { return null; } }
-async function postsOf(username) { try { const d = await (await fetch('/api/posts?limit=50')).json(); return (d.posts || []).filter(p => p.author?.username === username); } catch { return []; } }
+async function postsOf(username) { try { const d = await api('/api/posts?limit=50&author=' + encodeURIComponent(username)); return (d.posts || []).filter(p => p.author?.username === username); } catch { return []; } }
 
 /* ---------- sheets ---------- */
 function closeSheets() { document.querySelectorAll('.bz-layer').forEach(e => e.remove()); }
@@ -144,7 +144,7 @@ loadProfileFeed = async function () { const t = $('#profileFeed'); if (!t) retur
 
 /* ---------- screens ---------- */
 const screens = {};
-const pills = (a = 0, c = 0, r = 0, b = 0) => `<div class="profile-pills"><button class="on" id="pillPosts">Posts - ${a}</button><button>Comments - ${c}</button><button>Reels - ${r}</button><button>Blogs - ${b}</button></div>`;
+const pills = (a = 0, c = 0, r = 0, b = 0) => `<div class="profile-pills"><button class="on" id="pillPosts">Posts - ${a}</button><button>Comments - ${c}</button><button>Reels - ${r}</button><button>Blogs - ${b}</button><button>Reposts</button></div>`;
 const topline = tab => `<div class="profile-topline"><div class="seg"><button data-go="profile" class="${tab === 'p' ? 'on' : ''}">Profile</button><button data-go="points" class="${tab === 'q' ? 'on' : ''}">Points</button></div><button class="gopro" id="goPro">${ico('badge-check')}GoPro</button><button class="round" id="tMenu">${ico('menu')}</button></div>`;
 function wireTop() { document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => render(b.dataset.go)); $('#goPro').onclick = () => openPurchase(0); $('#tMenu').onclick = ownMenu; }
 const composerRow = () => `<div class="mini-composer" id="miniComposer">${userAv(meUser || { username: myName() }, 'sm')}<div>What's on your mind?</div></div>`;
