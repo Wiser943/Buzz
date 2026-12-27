@@ -32,7 +32,9 @@ const userSchema = new mongoose.Schema({
     },
     privacy: {
       showStreak: { type: Boolean, default: true },
-      allowMessages: { type: String, enum: ['mutual', 'nobody'], default: 'mutual' }
+      allowMessages: { type: String, enum: ['mutual', 'nobody'], default: 'mutual' },
+      allowCalls: { type: String, enum: ['everyone', 'nobody'], default: 'everyone' },
+      showRecord: { type: Boolean, default: true }
     }
   },
   proDashboard: { type: Boolean, default: false },

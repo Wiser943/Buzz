@@ -124,6 +124,12 @@
       el.removeAttribute('data-user'); el.querySelectorAll('[data-user]').forEach(x => x.removeAttribute('data-user'));
       el.onclick = e => { e.preventDefault(); e.stopPropagation(); options(u); };
     });
+    if (name && !phone() && !h.querySelector('#cpCalls')) {
+      const box = document.createElement('div'); box.id = 'cpCalls';
+      box.innerHTML = `<button class="round bare" title="Voice call" aria-label="Voice call">${ico('phone')}</button><button class="round bare" title="Video call" aria-label="Video call">${ico('video')}</button>`;
+      box.querySelectorAll('button').forEach((b, i) => b.onclick = () => bzCall(u, !!i));
+      h.append(box); refreshIcons();
+    }
     wallpaper(s.bg);
     if (s.cleared) log.querySelectorAll('.bub[data-mid]').forEach(b => { if (parseInt(b.dataset.mid.slice(0, 8), 16) * 1000 < s.cleared) b.remove(); });
   }

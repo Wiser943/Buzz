@@ -112,7 +112,7 @@ const feedEmpty = () => feedMode === 'following' ? `<div class="feed-empty">Noth
 async function feedMore(t) {
   if (feedLoading || !feedCursor) return; feedLoading = true; const mine = feedMode;
   try {
-    const d = await api(`/api/posts?limit=20&before=${feedCursor}${mine === 'following' ? '&feed=following' : ''}`); if (mine !== feedMode || !t.isConnected) return;
+    const d = await api(`/api/posts?limit=20&before=${feedCursor}${mine === 'following' ? '&feed=following' : '&rank=1'}`); if (mine !== feedMode || !t.isConnected) return;
     $('#feedMore')?.remove(); const w = document.createElement('div'); w.className = 'feed-page'; w.innerHTML = (d.posts || []).map(p => feedCard(p)).join(''); t.append(w); wireFeed(w); refreshIcons();
     feedCursor = d.nextCursor; if (feedCursor) feedSentinel(t); else t.insertAdjacentHTML('beforeend', '<div class="feed-end">You are all caught up</div>');
   } catch (e) { $('#feedMore') && ($('#feedMore').textContent = 'Could not load more. Tap to retry.', $('#feedMore').onclick = () => { feedLoading = false; feedMore(t); }); }
@@ -134,7 +134,7 @@ loadFeed = async function () {
   refreshIcons();
   feedObs?.disconnect(); feedCursor = null; feedLoading = false; const mode = feedMode;
   try {
-    const d = await api(`/api/posts?limit=20${mode === 'following' ? '&feed=following' : ''}`); if (mode !== feedMode || !t.isConnected) return;
+    const d = await api(`/api/posts?limit=20${mode === 'following' ? '&feed=following' : '&rank=1'}`); if (mode !== feedMode || !t.isConnected) return;
     const ps = d.posts || []; t.innerHTML = ps.length ? ps.map((p, i) => feedCard(p) + (i === 1 && mode === 'all' ? promo() : '')).join('') : feedEmpty();
     wireFeed(t); $('#feedGoExplore')?.addEventListener('click', () => render('explore')); refreshIcons(); window.injectAds && injectAds(t);
     feedCursor = d.nextCursor; if (feedCursor) feedSentinel(t);

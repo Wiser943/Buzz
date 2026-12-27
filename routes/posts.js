@@ -28,6 +28,13 @@ router.get('/reels', optionalAuth, async (req, res, next) => {
     res.json({ reels: rows.map(p => ({ _id: p._id, text: p.text, media: p.media, createdAt: p.createdAt, author: p.author, likes: (p.likes || []).length, liked: !!me && (p.likes || []).some(l => String(l) === me), comments: p.commentsCount || 0 })), next: rows.length === 8 ? rows[7].createdAt : null });
   } catch (e) { next(e); }
 });
+router.post('/views', require('../middleware/auth'), async (req, res, next) => { try {
+  const ops = (Array.isArray(req.body.items) ? req.body.items.slice(0, 40) : []).filter(x => mongoose.isValidObjectId(x?.id) && x.ms > 0)
+    .map(x => ({ updateOne: { filter: { user: req.user._id, post: x.id }, update: { $inc: { ms: Math.min(Math.round(x.ms), 30000) } }, upsert: true } }));
+  if (ops.length) await require('../models/PostView').bulkWrite(ops, { ordered: false });
+  res.json({ ok: true });
+} catch (e) { next(e); } });
+
 router.get('/', optionalAuth, async (req, res, next) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
@@ -41,8 +48,18 @@ router.get('/', optionalAuth, async (req, res, next) => {
       const ids = (await Follow.find({ follower: req.user._id }).select('following')).map(f => f.following).concat(req.user._id).filter(id => !hide.has(String(id)));
       query.author = { $in: ids.filter(id => String(id) !== String(_portal)) };
     }
-    if (req.query.before && mongoose.isValidObjectId(req.query.before)) query._id = { $lt: req.query.before };
     if (mongoose.isValidObjectId(req.query.community)) query.community = req.query.community;
+    const cur = String(req.query.before || '').match(/^r(\d+)_([a-f0-9]{24})_(\d+)$/);
+    if (req.query.rank === '1' && req.query.feed !== 'following' && (!req.query.before || cur)) {
+      const from = cur ? Number(cur[1]) : 0, since = cur ? Number(cur[3]) : Date.now();
+      const r = await require('../services/ranking').rank(query, req.user?._id, cur?.[2], since);
+      const ids = r.ids.slice(from, from + limit);
+      const found = await Post.find({ _id: { $in: ids } }).populate(populateAuthor).populate(populateRepost);
+      const byId = new Map(found.map(p => [String(p._id), p]));
+      const ordered = ids.map(id => byId.get(String(id))).filter(Boolean);
+      return res.json({ posts: await attachParticipants(ordered.filter(visible)), nextCursor: from + limit < r.ids.length ? `r${from + limit}_${r.anchor}_${since}` : r.oldest });
+    }
+    if (req.query.before && mongoose.isValidObjectId(req.query.before)) query._id = { $lt: req.query.before };
     const raw = await Post.find(query).sort({ _id: -1 }).limit(limit).populate(populateAuthor).populate(populateRepost);
     res.json({ posts: await attachParticipants(raw.filter(visible)), nextCursor: raw.length === limit ? raw[raw.length - 1]._id : null });
   } catch (err) { next(err); }
@@ -217,6 +234,8 @@ router.post('/:id/comments', auth, rateLimit({ windowMs: 600e3, max: 40, by: 'us
       if (!pc) return res.status(404).json({ error: 'The comment you are replying to is gone.' });
       parent = pc._id; parentAuthor = pc.author;
     }
+    const filtered = (await require('../models/ProfileExtra').findOne({ user: post.author }).lean())?.words || [];
+    if (String(post.author) !== String(req.user._id) && filtered.some(w => String(text).toLowerCase().includes(w))) return res.status(400).json({ error: 'The author has filtered a word in your comment.' });
     const comment = await Comment.create({ post: post._id, author: req.user._id, text, parent });
     post.commentsCount += 1;
     await post.save();

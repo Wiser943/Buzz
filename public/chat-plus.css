@@ -62,3 +62,18 @@ body.has-bg .app-shell,body.has-bg #chLog{background:transparent!important}
   .hov [role]{display:flex;padding:7px;border-radius:50%;background:#2a2d31;color:#fff}.hov svg{width:16px;height:16px}
 }
 .cp video{max-width:100%;max-height:100%}
+#cpCalls{display:flex;gap:4px;margin-left:auto;grid-column:3;grid-row:1;justify-self:end}
+.call-top{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:center}
+.call-top small{display:block;color:#8b98a5}
+.cp .call-top button{background:none;padding:8px}
+.cp video[data-me]{width:96px;border-radius:12px;align-self:flex-end}
+.cp.call:not(.vid) video[data-me]{display:none}
+.call-bar{display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+.cp .call-bar button{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;padding:0;font-size:12px}
+.call-bar svg{width:52px;height:52px;padding:15px;border-radius:50%;background:#2a2d31}
+.call-bar .off svg{background:#fff;color:#000}
+.call-bar .stop svg{background:#f4212e}.call-bar .go svg{background:#00ba7c}
+.cp.call.mini{inset:70px 12px auto auto;width:200px;height:auto;border-radius:16px;background:#16181c;border:1px solid #2f3336;cursor:pointer}
+.cp.call.mini .cp-mid{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0}
+.cp.call.mini video[data-me],.cp.call.mini .call-top button,.cp.call.mini .call-bar button:not(.stop):not(.go){display:none}
+.call-top svg{width:22px;height:22px;flex:none}

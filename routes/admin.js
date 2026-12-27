@@ -409,4 +409,12 @@ router.post('/chat-backgrounds', async (req, res, next) => { try {
 } catch (e) { next(e); } });
 router.delete('/chat-backgrounds/:id', async (req, res, next) => { try { await ChatBg.findByIdAndDelete(req.params.id); res.json({ ok: true }); } catch (e) { next(e); } });
 
+const Banner = require('../models/Banner');
+router.post('/arena-banner', async (req, res, next) => { try {
+  const ok = v => !v || /^https:\/\/[^\s"'<>]{1,600}$/.test(v), image = String(req.body.image || '').trim(), link = String(req.body.link || '').trim();
+  if (!ok(image) || !ok(link)) return res.status(400).json({ error: 'Use full https:// links.' });
+  await Banner.deleteMany({}); if (image || link) await Banner.create({ image, link });
+  res.json({ ok: true });
+} catch (e) { next(e); } });
+
 module.exports = router;

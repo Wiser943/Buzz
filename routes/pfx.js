@@ -1,0 +1,108 @@
+const router = require('express').Router();
+const auth = require('../middleware/auth'), optionalAuth = require('../middleware/optionalAuth');
+const [User, Post, Follow, Block, Prediction] = ['User', 'Post', 'Follow', 'Block', 'Prediction'].map(n => require('../models/' + n));
+
+router.post('/privacy', auth, async (req, res, next) => { try {
+  const set = {}, { allowMessages, allowCalls, showRecord } = req.body;
+  if (['mutual', 'nobody'].includes(allowMessages)) set['settings.privacy.allowMessages'] = allowMessages;
+  if (['everyone', 'nobody'].includes(allowCalls)) set['settings.privacy.allowCalls'] = allowCalls;
+  if (typeof showRecord === 'boolean') set['settings.privacy.showRecord'] = showRecord;
+  await User.updateOne({ _id: req.user._id }, { $set: set }); res.json({ ok: true });
+} catch (e) { next(e); } });
+
+const Extra = require('../models/ProfileExtra'), Banner = require('../models/Banner'), Comment = require('../models/Comment');
+const list = (v, n) => (Array.isArray(v) ? v : []).map(x => String(x).trim().slice(0, 30)).filter(Boolean).slice(0, n);
+const byName = n => User.findOne({ username: String(n).toLowerCase() }).select('_id settings.privacy');
+
+router.get('/banner/current', async (_q, res, next) => { try { res.json({ banner: await Banner.findOne().sort({ createdAt: -1 }).lean() }); } catch (e) { next(e); } });
+router.post('/extras', auth, async (req, res, next) => { try {
+  const set = {};
+  if (req.body.teams) set.teams = list(req.body.teams, 3);
+  if (req.body.words) set.words = list(req.body.words, 50).map(w => w.toLowerCase());
+  await Extra.updateOne({ user: req.user._id }, { $set: set }, { upsert: true }); res.json({ ok: true });
+} catch (e) { next(e); } });
+router.post('/alerts/:username', auth, async (req, res, next) => { try {
+  const u = await byName(req.params.username); if (!u) return res.status(404).json({ error: 'Profile not found.' });
+  const on = !(await Extra.exists({ user: u._id, alerts: req.user._id }));
+  await Extra.updateOne({ user: u._id }, on ? { $addToSet: { alerts: req.user._id } } : { $pull: { alerts: req.user._id } }, { upsert: true });
+  res.json({ on });
+} catch (e) { next(e); } });
+router.get('/recap/:username', optionalAuth, async (req, res, next) => { try {
+  const u = await byName(req.params.username);
+  if (!u || (u.settings?.privacy?.showRecord === false && String(req.user?._id) !== String(u._id))) return res.status(404).json({ error: 'This recap is private.' });
+  const year = new Date().getFullYear(), createdAt = { $gte: new Date(Date.UTC(year, 0, 1)) };
+  const [posts, comments, preds] = await Promise.all([
+    Post.find({ author: u._id, status: 'published', createdAt }).select('likes').lean(),
+    Comment.countDocuments({ author: u._id, createdAt }),
+    Prediction.find({ user: u._id, createdAt }).select('points').lean()
+  ]);
+  res.json({ year, stats: [['Posts', posts.length], ['Likes received', posts.reduce((n, p) => n + (p.likes?.length || 0), 0)], ['Comments', comments], ['Predictions', preds.length], ['Correct calls', preds.filter(p => p.points > 0).length]] });
+} catch (e) { next(e); } });
+
+const TEXT = ['status', 'rival', 'goatPlayer', 'goatCoach', 'goatMoment', 'fanSince', 'jersey', 'interests', 'askMe'];
+const LINKS = ['music', 'booking', 'events', 'sponsor', 'shop'];
+router.post('/info', auth, async (req, res, next) => { try {
+  const info = {};
+  for (const k of TEXT) info[k] = String(req.body[k] || '').trim().slice(0, 80);
+  for (const k of LINKS) { const v = String(req.body[k] || '').trim(); if (v && !/^https:\/\/[^\s"'<>]{1,300}$/.test(v)) return res.status(400).json({ error: 'Links must start with https://' }); info[k] = v; }
+  const old = await Extra.findOne({ user: req.user._id }).lean();
+  await Extra.updateOne({ user: req.user._id }, { $set: { info, statusAt: info.status === old?.info?.status ? old?.statusAt : new Date() } }, { upsert: true });
+  res.json({ ok: true });
+} catch (e) { next(e); } });
+router.post('/wave/:username', auth, async (req, res, next) => { try {
+  const u = await byName(req.params.username); if (!u || String(u._id) === String(req.user._id)) return res.status(404).json({ error: 'Profile not found.' });
+  if (await Block.exists({ $or: [{ blocker: req.user._id, blocked: u._id }, { blocker: u._id, blocked: req.user._id }] })) return res.status(403).json({ error: 'You cannot wave at this person.' });
+  const N = require('../models/Notification');
+  if (await N.exists({ user: u._id, actor: req.user._id, type: 'wave', createdAt: { $gt: new Date(Date.now() - 864e5) } })) return res.status(429).json({ error: 'You already waved today.' });
+  await N.create({ user: u._id, actor: req.user._id, type: 'wave', text: 'waved at you' }); res.json({ ok: true });
+} catch (e) { next(e); } });
+router.get('/me/history', auth, async (req, res, next) => { try {
+  const posts = await Post.find({ author: req.user._id, status: 'published' }).sort({ _id: -1 }).limit(2000).select('text createdAt').lean();
+  const now = new Date(), days = {};
+  posts.forEach(p => { const d = p.createdAt.toISOString().slice(0, 10); days[d] = (days[d] || 0) + 1; });
+  res.json({ days, memories: posts.filter(p => p.createdAt.getUTCMonth() === now.getUTCMonth() && p.createdAt.getUTCDate() === now.getUTCDate() && p.createdAt.getUTCFullYear() < now.getUTCFullYear()).slice(0, 5) });
+} catch (e) { next(e); } });
+router.get('/me/export', auth, async (req, res, next) => { try {
+  const id = req.user._id;
+  const [user, posts, comments, predictions, extra] = await Promise.all([
+    User.findById(id).select('username displayName bio email createdAt').lean(), Post.find({ author: id }).select('text media createdAt').lean(),
+    Comment.find({ author: id }).select('text createdAt').lean(), Prediction.find({ user: id }).lean(), Extra.findOne({ user: id }).select('teams words info').lean()]);
+  res.json({ user, posts, comments, predictions, extra });
+} catch (e) { next(e); } });
+
+router.get('/:username', optionalAuth, async (req, res, next) => { try {
+  const u = await User.findOne({ username: String(req.params.username).toLowerCase() }).select('settings.privacy createdAt');
+  if (!u) return res.status(404).json({ error: 'Profile not found.' });
+  const me = req.user?._id, own = !!me && String(me) === String(u._id);
+  if (me && !own && await Block.exists({ $or: [{ blocker: me, blocked: u._id }, { blocker: u._id, blocked: me }] })) return res.json({});
+  const privacy = u.settings?.privacy || {};
+  const [preds, followers, posts, pinned] = await Promise.all([
+    Prediction.find({ user: u._id, points: { $ne: null } }).sort({ updatedAt: -1 }).select('points').lean(),
+    Follow.countDocuments({ following: u._id }),
+    Post.countDocuments({ author: u._id, status: 'published' }),
+    Post.find({ author: u._id, pinned: true, status: 'published', visibility: 'public' }).select('text').limit(3).lean()
+  ]);
+  const correct = preds.filter(p => p.points > 0).length;
+  const miss = preds.findIndex(p => p.points <= 0), streak = miss < 0 ? preds.length : miss;
+  const badges = [[posts >= 1, 'First post'], [posts >= 50, '50 posts'], [followers >= 10, '10 followers'], [followers >= 100, '100 followers'],
+    [preds.length >= 10, '10 predictions'], [correct >= 25, '25 correct calls'], [streak >= 3, 'On a hot streak'], [Date.now() - u.createdAt > 365 * 864e5, 'One year on Buzzer']].filter(b => b[0]).map(b => b[1]);
+  let mutuals = [], more = 0;
+  if (me && !own) {
+    const mine = (await Follow.find({ follower: me }).select('following').lean()).map(f => f.following);
+    const q = { following: u._id, follower: { $in: mine } };
+    const some = await Follow.find(q).limit(3).populate('follower', 'username').lean();
+    mutuals = some.map(f => f.follower?.username).filter(Boolean); more = Math.max(0, await Follow.countDocuments(q) - mutuals.length);
+  }
+  const x = await Extra.findOne({ user: u._id }).lean();
+  const out = { own, pinned, mutuals, more, teams: x?.teams || [], alert: !!me && !!x?.alerts?.some(i => String(i) === String(me)), words: own ? x?.words || [] : undefined };
+  const info = { ...(x?.info || {}) };
+  if (!own && Date.now() - (x?.statusAt || 0) > 864e5) delete info.status;
+  out.info = info;
+  if (own || privacy.showRecord !== false) Object.assign(out, { badges, record: { total: preds.length, correct, streak, points: preds.reduce((n, p) => n + p.points, 0) } });
+  if (own) {
+    out.privacy = { allowMessages: privacy.allowMessages || 'mutual', allowCalls: privacy.allowCalls || 'everyone', showRecord: privacy.showRecord !== false };
+    out.recent = await Post.find({ author: u._id, status: 'published', threadRoot: null }).sort({ _id: -1 }).limit(20).select('text pinned').lean();
+  }
+  res.json(out);
+} catch (e) { next(e); } });
+module.exports = router;

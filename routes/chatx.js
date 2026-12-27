@@ -35,6 +35,7 @@ router.post('/call/:username', rateLimit({ windowMs: 60000, max: 30, by: 'user',
   const x = await load(req, res); if (!x) return;
   const { type, sdp, video, id } = req.body;
   if (!['offer', 'answer', 'end'].includes(type) || String(sdp || '').length > 60000) return res.status(400).json({ error: 'Invalid call.' });
+  if (type === 'offer' && (await User.findById(x.other._id).select('settings.privacy.allowCalls'))?.settings?.privacy?.allowCalls === 'nobody') return res.status(403).json({ error: 'This person is not accepting calls.' });
   stream.push(x.other._id, 'call', { from: req.user.username, name: req.user.displayName || req.user.username, type, sdp, video: !!video, id: String(id).slice(0, 40) });
   res.json({ ok: true });
 } catch (e) { next(e); } });

@@ -239,6 +239,8 @@
       const { items } = await api('/api/messages/backgrounds');
       body.innerHTML = `<div class="adm-card"><h3>Add a chat background</h3><input id="bgName" placeholder="Name" maxlength="30"> <input id="bgUrl" placeholder="https://… image link"> <button id="bgAdd">Add</button></div>` +
         items.map(b => `<div class="adm-list-item"><img src="${esc(b.url)}" style="width:54px;height:96px;object-fit:cover;border-radius:8px"><b>${esc(b.name)}</b><button data-del="${b._id}">Remove</button></div>`).join('');
+      body.insertAdjacentHTML('afterbegin', '<div class="adm-card"><h3>Arena banner</h3><input id="arImg" placeholder="Image link (https://…)"> <input id="arLink" placeholder="Click-through link"> <button id="arSave">Publish</button><p>Leave both empty and publish to remove it.</p></div>');
+      body.querySelector('#arSave').onclick = async () => { try { await api('/api/admin/arena-banner', 'POST', { image: body.querySelector('#arImg').value, link: body.querySelector('#arLink').value }); alert('Banner saved'); } catch (e) { alert(e.message); } };
       const run = async f => { try { await f(); paintBg(); } catch (e) { alert(e.message); } };
       body.querySelector('#bgAdd').onclick = () => run(() => api('/api/admin/chat-backgrounds', 'POST', { name: body.querySelector('#bgName').value, url: body.querySelector('#bgUrl').value }));
       body.querySelectorAll('[data-del]').forEach(x => x.onclick = () => run(() => api('/api/admin/chat-backgrounds/' + x.dataset.del, 'DELETE')));

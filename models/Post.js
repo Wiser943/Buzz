@@ -20,4 +20,12 @@ const postSchema = new mongoose.Schema({
   editedAt: { type: Date, default: null },
   community: { type: mongoose.Schema.Types.ObjectId, ref: 'Community', default: null, index: true }
 }, { timestamps: true });
+postSchema.pre('save', function () { this.$locals.fresh = this.isNew; });
+postSchema.post('save', async function (p) {
+  if (!p.$locals.fresh || p.status !== 'published' || p.visibility !== 'public' || p.threadRoot || p.isRepost) return;
+  try {
+    const x = await require('./ProfileExtra').findOne({ user: p.author }).lean();
+    if (x?.alerts?.length) await require('./Notification').insertMany(x.alerts.slice(0, 500).map(user => ({ user, type: 'newpost', actor: p.author, post: p._id, text: 'shared a new post' })));
+  } catch (e) { console.error('post alerts', e.message); }
+});
 module.exports = mongoose.model('Post', postSchema);

@@ -56,6 +56,7 @@ app.use('/api/sports', require('./routes/matchchat'));
 app.use('/api/sports', require('./routes/sports'));
 app.use('/api/safety', require('./routes/safety'));
 app.use('/api/manage', require('./routes/manage'));
+app.use('/api/pfx', require('./routes/pfx'));
 app.use('/api/chat', require('./routes/chatx'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/ads', require('./routes/ads'));
