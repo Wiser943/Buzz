@@ -408,4 +408,4 @@ screens.payResult = {
 };
 
 /* ---------- start ---------- */
-loadMe().then(updateBadges); connectStream(); fromLocation();
+loadMe().then(updateBadges); connectStream(); addEventListener('DOMContentLoaded', () => fromLocation()); // wait until every screen is registered

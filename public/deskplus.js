@@ -2,26 +2,65 @@
   const wide = () => matchMedia('(min-width: 1000px) and (hover: hover)').matches;
   let last = 0, rows = '';
 
-  // Two-pane chat: conversation list on the left, open chat on the right
+  // Desktop chat like X: icon rail, chat list column, conversation or "Start Conversation"
+  let term = '', onlyUnread = false, list = [];
+  const newChat = () => render('newChat');
+  function draw(box) {
+    const html = list.filter(c => c.user && (!onlyUnread || c.unread) && (c.user.username + ' ' + (c.user.displayName || '')).toLowerCase().includes(term))
+      .map(c => `<button data-u="${esc(c.user.username)}">${userAv(c.user)}<span><b>${esc(c.user.displayName || c.user.username)}</b><small>${c.mine ? 'You: ' : ''}${esc(c.lastMessage || '')}</small></span>${c.unread ? `<i>${c.unread}</i>` : ''}</button>`).join('') || '<p>No chats here yet.</p>';
+    if (html === rows) return;
+    rows = box.querySelector('.xl-rows').innerHTML = html;
+    box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => render('chat', b.dataset.u));
+  }
   async function pane() {
-    const on = wide() && currentView === 'chat' && !!token(), main = document.querySelector('.main-content');
-    let box = document.getElementById('cpList');
-    document.body.classList.toggle('two-pane', on);
-    if (!on || !main) return box?.remove();
-    if (!box) { box = document.createElement('aside'); box.id = 'cpList'; document.body.append(box); last = 0; rows = ''; }
-    const r = main.getBoundingClientRect();
-    Object.assign(box.style, { left: r.left + 'px', top: Math.max(r.top, 0) + 'px' });
-    box.querySelectorAll('[data-u]').forEach(b => b.classList.toggle('on', b.dataset.u === window.__chat));
+    const on = wide() && ['chat', 'messages'].includes(currentView) && !!token();
+    let box = document.getElementById('cpList'), empty = document.getElementById('xEmpty');
+    document.body.classList.toggle('x-chat', on);
+    if (!on) { box?.remove(); empty?.remove(); return; }
+    if (!box) {
+      box = document.createElement('aside'); box.id = 'cpList';
+      box.innerHTML = `<div class="xl-head"><button data-new aria-label="New chat">${ico('message-circle-plus')}</button><b>Chat</b><button data-lock aria-label="Chat lock">${ico('lock')}</button><button data-filter>All ▾</button></div><input type="search" placeholder="Search"><div class="xl-rows"></div>`;
+      document.body.append(box); refreshIcons(); last = 0; rows = '';
+      box.querySelector('[data-new]').onclick = newChat;
+      box.querySelector('[data-lock]').onclick = setLock;
+      box.querySelector('[data-filter]').onclick = e => { onlyUnread = !onlyUnread; e.target.textContent = onlyUnread ? 'Unread ▾' : 'All ▾'; draw(box); };
+      box.querySelector('input').oninput = e => { term = e.target.value.toLowerCase(); draw(box); };
+    }
+    if (currentView === 'messages' && !empty) {
+      empty = document.createElement('div'); empty.id = 'xEmpty';
+      empty.innerHTML = `<div>${ico('message-circle')}</div><h2>Start Conversation</h2><p>Choose from your existing conversations,<br>or start a new one.</p><button>New chat</button>`;
+      document.body.append(empty); refreshIcons(); empty.querySelector('button').onclick = newChat;
+    } else if (currentView !== 'messages') empty?.remove();
+    box.querySelectorAll('[data-u]').forEach(b => b.classList.toggle('on', currentView === 'chat' && b.dataset.u === window.__chat));
     if (Date.now() - last < 15000) return;
     last = Date.now();
-    try {
-      const { conversations } = await api('/api/messages/conversations');
-      const html = '<b>Chats</b>' + conversations.filter(c => c.user).map(c => `<button data-u="${esc(c.user.username)}">${userAv(c.user)}<span><b>${esc(c.user.displayName || c.user.username)}</b><small>${esc(c.lastMessage || '')}</small></span>${c.unread ? `<i>${c.unread}</i>` : ''}</button>`).join('');
-      if (html === rows) return;
-      rows = box.innerHTML = html;
-      box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => render('chat', b.dataset.u));
-    } catch { }
+    try { list = (await api('/api/messages/conversations')).conversations; draw(box); } catch { }
   }
+
+  // Optional chat passcode: a screen lock for this device (messages are not end-to-end encrypted)
+  const LOCK = () => 'bzLock:' + (localStorage.getItem('buzzerUsername') || '');
+  const hash = async v => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  let unlocked = false;
+  async function setLock() {
+    const v = prompt(localStorage.getItem(LOCK()) ? 'New 4-digit passcode (leave empty to turn the lock off)' : 'Choose a 4-digit passcode for your chats');
+    if (v === null) return;
+    if (!v) localStorage.removeItem(LOCK()); else if (/^\d{4}$/.test(v)) localStorage.setItem(LOCK(), await hash(v)); else return notify('Use exactly 4 digits');
+    unlocked = true; notify(v ? 'Chat lock on' : 'Chat lock off');
+  }
+  function guard() {
+    const inChat = ['chat', 'messages', 'groupChat'].includes(currentView) && !!token();
+    let g = document.getElementById('xLock');
+    if (!inChat) { unlocked = false; return g?.remove(); }
+    if (unlocked || g || !localStorage.getItem(LOCK())) return;
+    g = document.createElement('div'); g.id = 'xLock';
+    g.innerHTML = `<div>${ico('lock')}</div><h2>Enter Passcode</h2><p>Enter your passcode to open your chats on this device.</p><input type="password" inputmode="numeric" maxlength="4" aria-label="Passcode"><button data-f>Forgot passcode</button><button data-b>Back to home</button>`;
+    document.body.append(g); refreshIcons();
+    const i = g.querySelector('input'); i.focus();
+    i.oninput = async () => { if (i.value.length < 4) return; if (await hash(i.value) === localStorage.getItem(LOCK())) { unlocked = true; g.remove(); } else { i.value = ''; notify('Wrong passcode'); } };
+    g.querySelector('[data-b]').onclick = () => { g.remove(); render('home'); };
+    g.querySelector('[data-f]').onclick = () => { if (!confirm('This signs you out and removes the chat lock. Continue?')) return; localStorage.removeItem(LOCK()); localStorage.removeItem('buzzerToken'); location.href = '/'; };
+  }
+  setInterval(guard, 250);
   setInterval(pane, 500);
 
   // Drag and drop, or paste, a picture into the open chat or composer

@@ -201,5 +201,5 @@
   addEventListener('resize', () => { if (currentView === 'chat') chat(); });
 
   // All screens are registered now, so restore the page the address bar points to
-  if (/^\/(messages|inbox|v)(\/|$)/.test(location.pathname)) fromLocation();
+  
 })();

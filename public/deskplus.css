@@ -1,5 +1,15 @@
-body.two-pane .main-content{padding-left:300px!important}
-#cpList{position:fixed;bottom:0;width:300px;overflow-y:auto;z-index:15;background:#000;border-right:1px solid #2f3336;padding:10px 8px;box-sizing:border-box}
+@media(min-width:1000px){
+body.x-chat .topbar,body.x-chat .rightbar,body.x-chat .sidebar>:not(nav):not(.side-nav){display:none!important}
+body.x-chat .app-shell{display:block!important;max-width:none!important;margin:0!important;padding:0!important}
+body.x-chat .sidebar{position:fixed!important;left:0;top:0;bottom:0;width:80px!important;padding:8px!important;overflow:hidden auto;z-index:16}
+body.x-chat .sidebar .nav-item{font-size:0!important;justify-content:center!important;width:64px!important;padding:12px!important}
+body.x-chat .sidebar .nav-item svg{width:26px;height:26px;margin:0}
+body.x-chat .main-content{margin:0 0 0 480px!important;width:auto!important;max-width:none!important;min-height:100vh;padding:0 16px!important}
+body.x-chat .main-content>*{max-width:none!important}
+body.x-chat[data-view=messages] .main-content{visibility:hidden}
+body.x-chat #cpBg{left:480px!important;width:calc(100% - 480px)!important}
+}
+#cpList{position:fixed;bottom:0;left:80px;top:0;width:400px;overflow-y:auto;z-index:15;background:#000;border-right:1px solid #2f3336;padding:10px 8px;box-sizing:border-box}
 #cpList>b{display:block;font-size:20px;padding:4px 8px 12px}
 #cpList button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:12px;color:inherit;font:inherit;text-align:left;padding:10px 8px;cursor:pointer}
 #cpList button:hover,#cpList button.on{background:#16181c}
@@ -7,3 +17,17 @@ body.two-pane .main-content{padding-left:300px!important}
 #cpList span{flex:1;min-width:0}
 #cpList small{display:block;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cpList i{font-style:normal;font-size:11px;background:#1d9bf0;color:#fff;border-radius:10px;padding:2px 7px}
+
+.xl-head{display:flex;align-items:center;gap:8px;padding:6px 4px 12px}.xl-head b{flex:1;font-size:20px;text-align:center}
+.xl-head button{background:#16181c;border:0;border-radius:20px;color:inherit;font:inherit;padding:9px 12px;cursor:pointer}.xl-head svg{width:18px;height:18px}
+#cpList input{width:100%;box-sizing:border-box;background:#16181c;border:0;border-radius:24px;color:inherit;font:inherit;padding:12px 18px;margin-bottom:10px}
+#cpList p{text-align:center;opacity:.6}
+#xEmpty,#xLock{position:fixed;top:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:#000;color:#fff}
+#xEmpty{left:480px;z-index:14}#xLock{left:0;z-index:60}
+#xEmpty>div,#xLock>div{width:96px;height:96px;border-radius:50%;background:#16181c;display:flex;align-items:center;justify-content:center}
+#xEmpty svg,#xLock svg{width:40px;height:40px}#xEmpty h2,#xLock h2,#xEmpty p,#xLock p{margin:0}#xEmpty p,#xLock p{opacity:.6}
+#xEmpty button{background:#fff;color:#000;border:0;border-radius:24px;padding:11px 22px;font:inherit;font-weight:700;cursor:pointer}
+#xLock input{width:220px;box-sizing:border-box;text-align:center;letter-spacing:22px;font-size:28px;background:#16181c;border:1px solid #fff;border-radius:14px;color:#fff;padding:14px}
+#xLock button{background:none;border:0;color:#8b98a5;font:inherit;cursor:pointer}
+@media(min-width:1000px){#xLock{left:80px;z-index:15}}
+@media(min-width:1000px){body.x-chat .sidebar *{font-size:0!important}}
