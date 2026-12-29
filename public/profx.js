@@ -119,17 +119,21 @@
   }
   setInterval(add, 700);
 
-  // Arena banner posted by admin
-  let banner;
-  api('/api/pfx/banner/current').then(d => { banner = d.banner; }).catch(() => {});
-  // The admin's banner fills the first Arena card; its link opens on tap
+  // Admin banners fill the first Arena card and take turns; tapping opens the link
+  let banners = [], turn = 0;
+  api('/api/pfx/banner/current').then(d => { banners = (d.banners || []).filter(x => x.image); }).catch(() => {});
+  const show = card => {
+    const x = banners[turn % banners.length];
+    card.style.backgroundImage = `linear-gradient(transparent 40%, rgba(0,0,0,.8)), url("${x.image.replace(/["\\]/g, '')}")`;
+    card.dataset.link = x.link || '';
+  };
   setInterval(() => {
     const card = document.querySelector('#main .arena-row .arena-card');
-    if (!banner || !card || card.classList.contains('has-banner')) return;
-    card.classList.add('has-banner');
-    if (banner.image) card.style.backgroundImage = `linear-gradient(transparent 40%, rgba(0,0,0,.8)), url("${banner.image.replace(/["\\]/g, '')}")`;
-    if (banner.link) card.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); window.open(banner.link, '_blank', 'noopener'); }, true);
+    if (!banners.length || !card || card.classList.contains('has-banner')) return;
+    card.classList.add('has-banner'); show(card);
+    card.addEventListener('click', e => { if (!card.dataset.link) return; e.preventDefault(); e.stopPropagation(); window.open(card.dataset.link, '_blank', 'noopener'); }, true);
   }, 700);
+  setInterval(() => { const card = document.querySelector('#main .arena-card.has-banner'); if (card && banners.length > 1) { turn++; show(card); } }, 5000);
 
   // Posts / Comments / Reels / Blogs filters on profiles
   document.addEventListener('click', async e => {

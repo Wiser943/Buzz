@@ -12,3 +12,9 @@
   body .sidebar{border-right:0!important}
   body .rightbar{border-left:0!important}
 }
+@media(min-width:901px){
+  body[data-view=home] #tvHead{display:flex!important}
+  body[data-view=home] #tvRow{display:flex!important}
+  body[data-view=home] #tvRow .arena-card{flex:0 0 48%}
+  body[data-view=home] #tvRow .arena-card.has-banner{flex:0 0 100%;aspect-ratio:3/1;height:auto}
+}

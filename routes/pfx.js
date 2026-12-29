@@ -14,7 +14,7 @@ const Extra = require('../models/ProfileExtra'), Banner = require('../models/Ban
 const list = (v, n) => (Array.isArray(v) ? v : []).map(x => String(x).trim().slice(0, 30)).filter(Boolean).slice(0, n);
 const byName = n => User.findOne({ username: String(n).toLowerCase() }).select('_id settings.privacy');
 
-router.get('/banner/current', async (_q, res, next) => { try { res.json({ banner: await Banner.findOne().sort({ createdAt: -1 }).lean() }); } catch (e) { next(e); } });
+router.get('/banner/current', async (_q, res, next) => { try { res.json({ banners: await Banner.find().sort({ createdAt: -1 }).limit(10).lean() }); } catch (e) { next(e); } });
 router.post('/extras', auth, async (req, res, next) => { try {
   const set = {};
   if (req.body.teams) set.teams = list(req.body.teams, 3);

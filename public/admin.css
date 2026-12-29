@@ -387,3 +387,14 @@ html, body { overflow-x: hidden; }
 .btn-outline{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05))!important;border:1px solid rgba(255,255,255,.17)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
 .btn-primary,.btn-outline,.btn-danger{min-height:40px;border-radius:12px;transition:transform .12s ease,filter .15s ease}
 .btn-primary:active,.btn-outline:active,.btn-danger:active{transform:scale(.96)}
+.ap-wrap{display:grid;gap:14px;max-width:900px}
+.adm-card.ap h3{margin:0;font-size:16px}.ap p{margin:4px 0 12px;opacity:.6;font-size:13px}
+.ap-form{display:flex;flex-wrap:wrap;gap:8px}
+.ap input,.ap select{flex:1 1 200px;min-width:0;background:#080a0b;border:1px solid var(--line);border-radius:10px;color:inherit;font:inherit;padding:10px 12px}
+.ap button{background:#fff;color:#000;border:0;border-radius:10px;font:inherit;font-weight:700;padding:10px 16px;cursor:pointer}
+.ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:12px}.ap-grid:empty{display:none}
+.ap-grid.wide{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.ap figure{margin:0;border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.ap figure img,.ap figure>div{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:8px}.ap .wide img{aspect-ratio:2/1}
+.ap figcaption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap figure button{background:none;color:#f4212e;border:1px solid var(--line);padding:6px}

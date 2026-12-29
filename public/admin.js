@@ -138,7 +138,7 @@
           <button class="adm-nav" data-tab="lessons">${ico('book-open')} STEM Lessons</button>
           <button class="adm-nav" data-tab="overview">${ico('layout-dashboard')} Overview</button>
           <button class="adm-nav" data-tab="inbox">${ico('inbox')} Inbox <span class="adm-badge" id="inboxCount" hidden></span></button>
-          <button class="adm-nav" data-tab="chatbg">${ico('image')} Chat Backgrounds</button>
+          <button class="adm-nav" data-tab="chatbg">${ico('image')} Appearance</button>
           <button class="adm-nav" data-tab="growth">${ico('trending-up')} Growth</button>
           <button class="adm-nav" data-tab="settings">${ico('settings')} Setup &amp; Security</button>
           <div class="adm-nav-group">Community &amp; Safety</div>
@@ -236,19 +236,29 @@
   async function paintBg() {
     const body = document.getElementById('admBody');
     try {
-      const { items } = await api('/api/messages/backgrounds');
-      body.innerHTML = `<div class="adm-card"><h3>Add a chat background</h3><input id="bgName" placeholder="Name" maxlength="30"> <input id="bgUrl" placeholder="https://… image link"> <button id="bgAdd">Add</button></div>` +
-        items.map(b => `<div class="adm-list-item"><img src="${esc(b.url)}" style="width:54px;height:96px;object-fit:cover;border-radius:8px"><b>${esc(b.name)}</b><button data-del="${b._id}">Remove</button></div>`).join('');
-      body.insertAdjacentHTML('afterbegin', '<div class="adm-card"><h3>Arena banner</h3><input id="arImg" placeholder="Image link (https://…)"> <input id="arLink" placeholder="Click-through link"> <button id="arSave">Publish</button><p>Leave both empty and publish to remove it.</p></div>');
-      body.insertAdjacentHTML('afterbegin', '<div class="adm-card"><h3>Role label</h3><input id="rlUser" placeholder="Username"> <select id="rlRole"><option value="">No label</option><option>Verified coach</option><option>Verified scout</option><option>Verified journalist</option></select> <button id="rlSave">Save</button></div>');
-      body.querySelector('#rlSave').onclick = async () => { try { await api('/api/admin/role-label', 'POST', { username: body.querySelector('#rlUser').value, role: body.querySelector('#rlRole').value }); alert('Saved'); } catch (e) { alert(e.message); } };
-      const mod = await api('/api/admin/mod-apps');
-      body.insertAdjacentHTML('afterbegin', `<div class="adm-card"><h3>Mod Apps section: ${mod.on ? 'ON (Google ads are off)' : 'OFF'}</h3><button id="modSw">Turn ${mod.on ? 'off' : 'on'}</button></div>`);
-      body.querySelector('#modSw').onclick = async () => { try { await api('/api/admin/mod-apps', 'POST', { on: !mod.on }); paintBg(); } catch (e) { alert(e.message); } };
-      body.querySelector('#arSave').onclick = async () => { try { await api('/api/admin/arena-banner', 'POST', { image: body.querySelector('#arImg').value, link: body.querySelector('#arLink').value }); alert('Banner saved'); } catch (e) { alert(e.message); } };
+      const [{ items }, { banners }, mod] = await Promise.all([api('/api/messages/backgrounds'), api('/api/pfx/banner/current'), api('/api/admin/mod-apps')]);
+      const tile = (img, title, attr) => `<figure>${img ? `<img src="${esc(img)}" alt="">` : '<div></div>'}<figcaption>${esc(title)}</figcaption><button ${attr}>Remove</button></figure>`;
+      const card = (title, help, form, extra = '') => `<section class="adm-card ap"><h3>${title}</h3><p>${help}</p><div class="ap-form">${form}</div>${extra}</section>`;
+      body.innerHTML = '<div class="ap-wrap">'
+        + card('Arena banners', 'Shown in the first Arena card. Several banners take turns. A wide image (2:1) fits best.',
+          '<input id="arImg" placeholder="Image link (https://…)"><input id="arLink" placeholder="Click-through link (optional)"><button id="arSave">Add banner</button>',
+          `<div class="ap-grid wide">${(banners || []).map(x => tile(x.image, x.link || 'No link', `data-ban="${x._id}"`)).join('')}</div>`)
+        + card('Chat backgrounds', 'Users choose one of these inside a chat.',
+          '<input id="bgName" placeholder="Name" maxlength="30"><input id="bgUrl" placeholder="Image link (https://…)"><button id="bgAdd">Add background</button>',
+          `<div class="ap-grid">${items.map(x => tile(x.url, x.name, `data-bg="${x._id}"`)).join('')}</div>`)
+        + card('Role labels', 'Give a user a verified role on their profile.',
+          '<input id="rlUser" placeholder="Username"><select id="rlRole"><option value="">No label</option><option>Verified coach</option><option>Verified scout</option><option>Verified journalist</option></select><button id="rlSave">Save label</button>')
+        + card('Mod Apps section', mod.on ? 'It is ON, so Google ads are turned off.' : 'It is OFF and hidden from the site.', `<button id="modSw">Turn ${mod.on ? 'off' : 'on'}</button>`)
+        + '</div>';
+      const val = id => body.querySelector('#' + id).value;
       const run = async f => { try { await f(); paintBg(); } catch (e) { alert(e.message); } };
-      body.querySelector('#bgAdd').onclick = () => run(() => api('/api/admin/chat-backgrounds', 'POST', { name: body.querySelector('#bgName').value, url: body.querySelector('#bgUrl').value }));
-      body.querySelectorAll('[data-del]').forEach(x => x.onclick = () => run(() => api('/api/admin/chat-backgrounds/' + x.dataset.del, 'DELETE')));
+      const on = (id, f) => { body.querySelector('#' + id).onclick = () => run(f); };
+      on('arSave', () => api('/api/admin/arena-banner', 'POST', { image: val('arImg'), link: val('arLink') }));
+      on('bgAdd', () => api('/api/admin/chat-backgrounds', 'POST', { name: val('bgName'), url: val('bgUrl') }));
+      on('rlSave', () => api('/api/admin/role-label', 'POST', { username: val('rlUser'), role: val('rlRole') }));
+      on('modSw', () => api('/api/admin/mod-apps', 'POST', { on: !mod.on }));
+      body.querySelectorAll('[data-ban]').forEach(x => x.onclick = () => run(() => api('/api/admin/arena-banner/' + x.dataset.ban, 'DELETE')));
+      body.querySelectorAll('[data-bg]').forEach(x => x.onclick = () => run(() => api('/api/admin/chat-backgrounds/' + x.dataset.bg, 'DELETE')));
     } catch (e) { body.textContent = e.message; }
   }
 
