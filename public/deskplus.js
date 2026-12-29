@@ -1,5 +1,5 @@
 (() => {
-  const wide = () => matchMedia('(min-width: 1000px) and (hover: hover)').matches;
+  const wide = () => matchMedia('(min-width: 1000px)').matches;
   let last = 0, rows = '';
 
   // Desktop chat like X: icon rail, chat list column, conversation or "Start Conversation"
@@ -13,7 +13,7 @@
     box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => render('chat', b.dataset.u));
   }
   async function pane() {
-    const on = wide() && ['chat', 'messages'].includes(currentView) && !!token();
+    const on = wide() && ['chat', 'messages', 'groupChat', 'newChat'].includes(currentView) && !!token();
     let box = document.getElementById('cpList'), empty = document.getElementById('xEmpty');
     document.body.classList.toggle('x-chat', on);
     if (!on) { box?.remove(); empty?.remove(); return; }

@@ -122,13 +122,13 @@
   // Arena banner posted by admin
   let banner;
   api('/api/pfx/banner/current').then(d => { banner = d.banner; }).catch(() => {});
+  // The admin's banner fills the first Arena card; its link opens on tap
   setInterval(() => {
-    const row = document.querySelector('#main .arena-row');
-    if (!banner || !row || row.parentElement.querySelector('.ar-banner')) return;
-    const el = document.createElement(banner.link ? 'a' : 'div'); el.className = 'ar-banner';
-    if (banner.link) { el.href = banner.link; el.target = '_blank'; el.rel = 'noopener noreferrer'; }
-    if (banner.image) { const i = document.createElement('img'); i.src = banner.image; i.alt = 'Arena banner'; el.append(i); } else el.textContent = banner.link;
-    row.before(el);
+    const card = document.querySelector('#main .arena-row .arena-card');
+    if (!banner || !card || card.classList.contains('has-banner')) return;
+    card.classList.add('has-banner');
+    if (banner.image) card.style.backgroundImage = `linear-gradient(transparent 40%, rgba(0,0,0,.8)), url("${banner.image.replace(/["\\]/g, '')}")`;
+    if (banner.link) card.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); window.open(banner.link, '_blank', 'noopener'); }, true);
   }, 700);
 
   // Posts / Comments / Reels / Blogs filters on profiles

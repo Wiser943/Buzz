@@ -19,3 +19,6 @@
 .pf-ring[data-frame=fire]{animation:px-fire 1.2s infinite alternate}
 @keyframes px-fire{from{border-color:#f4212e;box-shadow:0 0 8px #f4212e}to{border-color:#ff9500;box-shadow:0 0 22px #ff9500}}
 .profile-pills{overflow-x:auto}
+#main .arena-card.has-banner{background-size:cover!important;background-position:center!important;flex:0 0 100%;aspect-ratio:2/1}
+.story-avatar{flex:none;overflow:visible}
+.story-avatar .av,.story-avatar img{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover;border-radius:50%;display:flex;align-items:center;justify-content:center}

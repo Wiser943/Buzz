@@ -3,7 +3,7 @@
 //  - Pages and assets are served from cache first and refreshed in the background (stale-while-revalidate).
 //    When a redeploy changes the shell, open pages are told ('shell-updated') and show an "Update ready" pill.
 //  - /api, /admin and /uploads are never touched. Push notifications are unchanged.
-const CACHE = 'buzzer-shell-v8';                     // bump to drop every cached file at once
+const CACHE = 'buzzer-shell-v9';                     // bump to drop every cached file at once
 const EXTRA = ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon-32.png', '/logo-mark.png', '/logo-word.png'];
 const SPA = /^\/(?:|explore|notifications|profile(?:\/(?:points|edit))?|settings|create|sports|messages(?:\/[^/]+)?|learn|labs|apps(?:\/[^/]+)?|movies(?:\/[^/]+)?|search|u\/[^/]+|post\/[a-f0-9]{24})$/i;
 const STATIC = /\.(?:js|css|png|jpe?g|webp|svg|ico|woff2?|webmanifest)$/i;
@@ -45,7 +45,12 @@ async function appShell(e) {
     }
     return res;
   })();
-  if (cached) { background(e, refresh.catch(() => { })); return cached; }
+  // Newest page first, so a reload never brings back an old layout. The saved copy is only for slow or lost networks.
+  if (cached) {
+    background(e, refresh.catch(() => { }));
+    const slow = new Promise(done => setTimeout(done, 4000, cached));
+    return Promise.race([refresh.then(r => r.ok ? r.clone() : cached, () => cached), slow]);
+  }
   try { return await refresh; } catch (_) { return new Response('You are offline. Reconnect and try again.', { status: 503, headers: { 'Content-Type': 'text/plain' } }); }
 }
 
