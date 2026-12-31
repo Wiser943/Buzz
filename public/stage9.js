@@ -8,7 +8,7 @@ async function api(url, method = 'GET', body) {
 const needLogin = () => token() || (authOpen('login'), false);
 const when = d => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const errBox = (el, e) => { el.innerHTML = `<div class="feed-empty">${esc(e.message)}</div>`; };
-const isStaff = () => ['admin', 'moderator'].includes(meUser?.role) || meUser?.username === 'wiser943';
+const isStaff = () => ['admin', 'moderator'].includes(meUser?.role);
 
 /* unread badges */
 function syncRole() {}

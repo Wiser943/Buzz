@@ -1,6 +1,6 @@
 (() => {
   let call = null, bound = null;
-  const signal = (c, type, sdp) => api('/api/chat/call/' + encodeURIComponent(c.peer), 'POST', { type, sdp, video: c.video, id: c.id });
+  const signal = (c, type, data = {}) => api('/api/chat/call/' + encodeURIComponent(c.peer), 'POST', { type, video: c.video, id: c.id, ...data });
   function end(tell = true, msg) {
     const c = call; if (!c) return; call = null; clearTimeout(c.timer); clearInterval(c.clock); c.shared?.stop();
     c.media?.getTracks().forEach(t => t.stop()); c.pc?.close(); c.ui.remove();
@@ -20,7 +20,7 @@
     api('/api/profile/' + encodeURIComponent(c.peer)).then(d => {
       const u = d.user || {}, src = u.avatarUrl || u.avatar;
       if (u.displayName) c.ui.querySelector('b').textContent = u.displayName;
-      if (src) { const i = new Image(); i.alt = ''; i.onload = () => face.replaceChildren(i); i.src = src; }
+      if (src && /^https?:\/\//i.test(src)) { const i = new Image(); i.alt = ''; i.onload = () => face.replaceChildren(i); i.src = src; }
     }).catch(() => {});
     document.body.append(c.ui); refreshIcons();
     const on = (k, fn) => { const el = c.ui.querySelector(`[data-${k}]`); if (el) el.onclick = e => { e.stopPropagation(); Promise.resolve(fn(el)).catch(err => notify(err.message)); }; };
@@ -50,50 +50,79 @@
       t.onended = c.stopShare;
     });
   }
+  async function flushCandidates(c) {
+    if (!c.pc?.remoteDescription || !c.pendingIce?.length) return;
+    while (c.pendingIce.length) {
+      const cand = c.pendingIce.shift();
+      try { await c.pc.addIceCandidate(cand); } catch (_) {}
+    }
+  }
   async function connect(c) {
-    const { ice } = await api('/api/chat/ice');
+    const { ice, turnConfigured } = await api('/api/chat/ice');
+    c.turnConfigured = !!turnConfigured;
+    c.pendingIce = c.pendingIce || [];
     const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: c.video });
     if (call !== c) { media.getTracks().forEach(t => t.stop()); throw new Error('Call ended'); }
     c.media = media; c.ui.querySelector('[data-me]').srcObject = media;
     c.pc = new RTCPeerConnection({ iceServers: ice });
     media.getTracks().forEach(t => c.pc.addTrack(t, media));
     c.pc.ontrack = e => { c.ui.querySelector('[data-them]').srcObject = e.streams[0]; };
-    c.pc.onconnectionstatechange = () => { if (c.pc.connectionState === 'connected') {
-      clearTimeout(c.timer); c.ui.classList.add('live'); if (c.clock) return;
-      const from = Date.now(), tick = () => { const n = Math.floor((Date.now() - from) / 1000); c.ui.querySelector('small').textContent = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
-      tick(); c.clock = setInterval(tick, 1000);
-    } if (c.pc.connectionState === 'failed' && call === c) end(true, 'Call could not connect on this network'); };
-  }
-  // Wait for network addresses so each side only has to send one message
-  async function describe(pc, d) {
-    await pc.setLocalDescription(d);
-    await new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); setTimeout(r, 3000); });
-    return pc.localDescription.sdp;
+    c.pc.onicecandidate = e => {
+      if (e.candidate && call === c) signal(c, 'candidate', { candidate: e.candidate.toJSON ? e.candidate.toJSON() : { candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex } }).catch(() => {});
+    };
+    c.pc.onconnectionstatechange = () => {
+      if (c.pc.connectionState === 'connected') {
+        clearTimeout(c.timer); c.ui.classList.add('live'); if (c.clock) return;
+        const from = Date.now(), tick = () => { const n = Math.floor((Date.now() - from) / 1000); c.ui.querySelector('small').textContent = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); };
+        tick(); c.clock = setInterval(tick, 1000);
+      }
+      if (c.pc.connectionState === 'failed' && call === c) {
+        end(true, c.turnConfigured ? 'Call could not connect on this network' : 'Call blocked by mobile network NAT (TURN relay not configured)');
+      }
+    };
   }
   window.bzCall = async (peer, video) => {
     if (call) return;
-    const c = call = { peer, video, id: String(Date.now()) };
+    const c = call = { peer, video, id: String(Date.now()), pendingIce: [] };
     screen(c, (video ? 'Video calling @' : 'Calling @') + peer);
     c.timer = setTimeout(() => end(true, 'No answer'), 45000);
-    try { await connect(c); const sdp = await describe(c.pc, await c.pc.createOffer()); if (call === c) await signal(c, 'offer', sdp); }
-    catch (e) { if (call === c) end(false, e.message); }
+    try {
+      await connect(c);
+      const offer = await c.pc.createOffer();
+      await c.pc.setLocalDescription(offer);
+      if (call === c) await signal(c, 'offer', { sdp: c.pc.localDescription.sdp });
+    } catch (e) { if (call === c) end(false, e.message); }
   };
   async function incoming(d) {
     if (d.type === 'offer') {
       if (call) return signal({ peer: d.from, id: d.id, video: d.video }, 'end').catch(() => {});
-      const c = call = { peer: d.from, video: d.video, id: d.id };
+      const c = call = { peer: d.from, video: d.video, id: d.id, pendingIce: [] };
       screen(c, `${d.name} is ${d.video ? 'video ' : ''}calling`, true);
       c.timer = setTimeout(() => end(false), 45000);
       c.ui.querySelector('[data-yes]').onclick = async () => {
         clearTimeout(c.timer); c.ui.remove(); screen(c, d.name);
-        try { await connect(c); await c.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp }); await signal(c, 'answer', await describe(c.pc, await c.pc.createAnswer())); }
-        catch (e) { if (call === c) end(true, e.message); }
+        try {
+          await connect(c);
+          await c.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
+          await flushCandidates(c);
+          const answer = await c.pc.createAnswer();
+          await c.pc.setLocalDescription(answer);
+          await signal(c, 'answer', { sdp: c.pc.localDescription.sdp });
+        } catch (e) { if (call === c) end(true, e.message); }
       };
       return;
     }
     if (!call || call.id !== d.id || call.peer !== d.from) return;
-    if (d.type === 'end') end(false, 'Call ended');
-    else if (call.pc) call.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }).catch(e => end(true, e.message));
+    if (d.type === 'end') return end(false, 'Call ended');
+    if (d.type === 'candidate' && d.candidate) {
+      call.pendingIce = call.pendingIce || [];
+      if (call.pc?.remoteDescription) { call.pc.addIceCandidate(d.candidate).catch(() => {}); }
+      else call.pendingIce.push(d.candidate);
+      return;
+    }
+    if (call.pc && d.type === 'answer' && d.sdp) {
+      call.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }).then(() => flushCandidates(call)).catch(e => end(true, e.message));
+    }
   }
   setInterval(() => { if (typeof es !== 'undefined' && es && es !== bound) { bound = es; es.addEventListener('call', e => incoming(JSON.parse(e.data))); } }, 1000);
 })();

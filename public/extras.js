@@ -73,11 +73,16 @@
 
   /* referral code from an invite link, passed along when the person registers */
   try { const r = new URLSearchParams(location.search).get('ref'); if (r) localStorage.setItem('buzzerRef', r); } catch (_) {}
-  const _fetch = window.fetch.bind(window);
-  window.fetch = (u, o) => {
-    try { if (typeof u === 'string' && u.indexOf('/api/auth/register') > -1 && o && typeof o.body === 'string') { const ref = localStorage.getItem('buzzerRef'); if (ref) { const b = JSON.parse(o.body); b.ref = ref; o = { ...o, body: JSON.stringify(b) }; } } } catch (_) {}
-    return _fetch(u, o);
-  };
+  if (typeof window.bzFetchHook === 'function') {
+    window.bzFetchHook({
+      before: (u, o) => {
+        if (typeof u === 'string' && u.indexOf('/api/auth/register') > -1 && o && typeof o.body === 'string') {
+          const ref = localStorage.getItem('buzzerRef');
+          if (ref) { const b = JSON.parse(o.body); b.ref = ref; return { opts: { ...o, body: JSON.stringify(b) } }; }
+        }
+      }
+    });
+  }
 
   /* data saver: lazy images, no autoplay, videos load only when tapped */
   const saverKey = 'buzzerSaver';
@@ -296,14 +301,23 @@
     const box = document.createElement('div'); box.className = 'cf-wrap'; box.style.cssText = 'margin:10px 0;min-height:65px'; const btn = form.querySelector('button[type=submit],button:not([type])'); btn ? btn.parentNode.insertBefore(box, btn) : form.append(box);
     load(() => { window.__cfToken = ''; wid = window.turnstile.render(box, { sitekey: key, theme: 'dark', callback: t => { window.__cfToken = t; }, 'expired-callback': () => { window.__cfToken = ''; } }); });
   }
-  const f0 = window.fetch.bind(window);
-  window.fetch = async (u, o) => {
-    const isGate = typeof u === 'string' && /\/api\/auth\/(register|forgot)/.test(u);
-    if (isGate && o && typeof o.body === 'string' && key) { try { const b = JSON.parse(o.body); b.cfToken = window.__cfToken || ''; o = { ...o, body: JSON.stringify(b) }; } catch (_) {} }
-    const r = await f0(u, o);
-    if (isGate && !r.ok && window.turnstile && wid != null) { try { window.turnstile.reset(wid); window.__cfToken = ''; } catch (_) {} }
-    return r;
-  };
+  if (typeof window.bzFetchHook === 'function') {
+    window.bzFetchHook({
+      before: (u, o) => {
+        const isGate = typeof u === 'string' && /\/api\/auth\/(register|forgot)/.test(u);
+        if (isGate && o && typeof o.body === 'string' && key) {
+          const b = JSON.parse(o.body); b.cfToken = window.__cfToken || '';
+          return { opts: { ...o, body: JSON.stringify(b) } };
+        }
+      },
+      after: (u, _o, r) => {
+        const isGate = typeof u === 'string' && /\/api\/auth\/(register|forgot)/.test(u);
+        if (isGate && !r.ok && window.turnstile && wid != null) {
+          try { window.turnstile.reset(wid); window.__cfToken = ''; } catch (_) {}
+        }
+      }
+    });
+  }
   new MutationObserver(() => { clearTimeout(ensureWidget.t); ensureWidget.t = setTimeout(ensureWidget, 150); }).observe(document.body, { childList: true, subtree: true });
 })();
 
@@ -316,6 +330,13 @@
     const m = String(method || 'GET').toUpperCase(); let b = null;
     if (m !== 'GET' && lastBtn && Date.now() - lastT < 900 && !lastBtn.disabled && document.body.contains(lastBtn)) { b = lastBtn; b.classList.add('is-busy'); b.disabled = true; }
     try { return await a0.call(this, path, method, ...rest); }
+    catch (err) {
+      if (m === 'POST' && !navigator.onLine && window.bzOutbox && /^\/api\/posts(?:\/[a-f0-9]{24}\/comments)?$/i.test(String(path))) {
+        const queued = await window.bzOutbox.enqueue(String(path), m, rest[0]);
+        if (queued) return { ok: true, queued: true };
+      }
+      throw err;
+    }
     finally { if (b) { b.classList.remove('is-busy'); b.disabled = false; } }
   };
 

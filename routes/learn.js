@@ -1,8 +1,12 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const allow = require('../middleware/role');
-const isStaffReq = (req, res, next) => (req.user?.role === 'admin' || req.user?.role === 'moderator' || req.user?.username === 'wiser943') ? next() : allow('moderator', 'admin')(req, res, next);
+const Lesson = require('../models/Lesson');
+const isStaffReq = allow('moderator', 'admin');
+const escRe = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const dbReady = () => mongoose.connection.readyState === 1;
 
 // Rich curriculum covering High School Sciences + Foundational AI & Computing
 const LESSONS = [
@@ -283,85 +287,129 @@ $$\\text{HCl} + \\text{NaOH} \\rightarrow \\text{NaCl} + \\text{H}_2\\text{O}$$
   }
 ];
 
+async function seed() {
+  if (!dbReady()) return 0;
+  let inserted = 0;
+  for (const item of LESSONS) {
+    const r = await Lesson.updateOne({ id: item.id }, { $setOnInsert: item }, { upsert: true });
+    if (r.upsertedCount) inserted++;
+  }
+  return inserted;
+}
+
 // GET /api/learn - list all lessons with optional filtering by query or category
-router.get('/', (req, res) => {
-  const { category, q } = req.query;
-  let results = [...LESSONS];
-  if (category && category !== 'All') {
-    results = results.filter(l => l.category.toLowerCase() === category.toLowerCase());
-  }
-  if (q && q.trim()) {
-    const term = q.trim().toLowerCase();
-    results = results.filter(l => 
-      l.title.toLowerCase().includes(term) ||
-      l.summary.toLowerCase().includes(term) ||
-      l.content.toLowerCase().includes(term) ||
-      l.category.toLowerCase().includes(term)
-    );
-  }
-  res.json({
-    total: results.length,
-    lessons: results.map(({ content, quiz, ...meta }) => meta)
-  });
+router.get('/', async (req, res, next) => {
+  try {
+    const { category, q } = req.query;
+    if (dbReady()) {
+      const filter = {};
+      if (category && category !== 'All') filter.category = new RegExp(`^${escRe(category)}$`, 'i');
+      if (q && String(q).trim()) {
+        const re = new RegExp(escRe(String(q).trim().slice(0, 80)), 'i');
+        filter.$or = [{ title: re }, { summary: re }, { content: re }, { category: re }];
+      }
+      const docs = await Lesson.find(filter).sort({ createdAt: -1 }).select('-content -quiz').lean();
+      if (docs.length || (await Lesson.estimatedDocumentCount()) > 0) {
+        return res.json({ total: docs.length, lessons: docs });
+      }
+    }
+    let results = [...LESSONS];
+    if (category && category !== 'All') results = results.filter(l => l.category.toLowerCase() === String(category).toLowerCase());
+    if (q && String(q).trim()) {
+      const term = String(q).trim().toLowerCase();
+      results = results.filter(l => l.title.toLowerCase().includes(term) || l.summary.toLowerCase().includes(term) || l.content.toLowerCase().includes(term) || l.category.toLowerCase().includes(term));
+    }
+    res.json({ total: results.length, lessons: results.map(({ content, quiz, ...meta }) => meta) });
+  } catch (e) { next(e); }
 });
 
 // GET /api/learn/:id - full lesson details
-router.get('/:id', (req, res) => {
-  const lesson = LESSONS.find(l => l.id === req.params.id || l.slug === req.params.id);
-  if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
-  res.json({ lesson });
+router.get('/:id', async (req, res, next) => {
+  try {
+    const key = String(req.params.id);
+    if (dbReady()) {
+      const doc = await Lesson.findOne({ $or: [{ id: key }, { slug: key }] }).lean();
+      if (doc) return res.json({ lesson: doc });
+      if ((await Lesson.estimatedDocumentCount()) > 0) return res.status(404).json({ error: 'Lesson not found' });
+    }
+    const lesson = LESSONS.find(l => l.id === key || l.slug === key);
+    if (!lesson) return res.status(404).json({ error: 'Lesson not found' });
+    res.json({ lesson });
+  } catch (e) { next(e); }
 });
 
 // POST /api/learn - Create new lesson
-router.post('/', auth, isStaffReq, (req, res) => {
-  const { title, category, level, readTime, summary, content, quiz, labId } = req.body || {};
-  if (!title || !category || !content) {
-    return res.status(400).json({ error: 'Title, category, and content are required.' });
-  }
-  const id = 'stem-' + Date.now();
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  const newLesson = {
-    id,
-    slug,
-    title: title.trim(),
-    category: category.trim(),
-    level: level || 'All Levels',
-    readTime: readTime || '5 min read',
-    summary: summary || title.trim(),
-    content: content.trim(),
-    quiz: Array.isArray(quiz) ? quiz : [],
-    labId: labId || ''
-  };
-  LESSONS.unshift(newLesson);
-  res.status(201).json({ success: true, lesson: newLesson });
+router.post('/', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const { title, category, level, readTime, summary, content, quiz, labId } = req.body || {};
+    if (!title || !category || !content) return res.status(400).json({ error: 'Title, category, and content are required.' });
+    const id = 'stem-' + Date.now();
+    const baseSlug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || id;
+    const slug = `${baseSlug}-${Date.now().toString(36).slice(-4)}`;
+    const newLesson = {
+      id,
+      slug,
+      title: String(title).trim().slice(0, 200),
+      category: String(category).trim().slice(0, 80),
+      level: String(level || 'All Levels').trim().slice(0, 60),
+      readTime: String(readTime || '5 min read').trim().slice(0, 40),
+      summary: String(summary || title).trim().slice(0, 600),
+      content: String(content).trim(),
+      quiz: Array.isArray(quiz) ? quiz : [],
+      labId: String(labId || '').trim().slice(0, 100)
+    };
+    if (dbReady()) {
+      const doc = await Lesson.create(newLesson);
+      return res.status(201).json({ success: true, lesson: doc });
+    }
+    LESSONS.unshift(newLesson);
+    res.status(201).json({ success: true, lesson: newLesson, ephemeral: true });
+  } catch (e) { next(e); }
 });
 
 // PUT /api/learn/:id - Update lesson
-router.put('/:id', auth, isStaffReq, (req, res) => {
-  const idx = LESSONS.findIndex(l => l.id === req.params.id || l.slug === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'Lesson not found' });
-  const b = req.body || {};
-  LESSONS[idx] = {
-    ...LESSONS[idx],
-    ...(b.title && { title: b.title.trim() }),
-    ...(b.category && { category: b.category.trim() }),
-    ...(b.level && { level: b.level.trim() }),
-    ...(b.readTime && { readTime: b.readTime.trim() }),
-    ...(b.summary && { summary: b.summary.trim() }),
-    ...(b.content && { content: b.content.trim() }),
-    ...(b.quiz && { quiz: b.quiz }),
-    ...(b.labId !== undefined && { labId: b.labId })
-  };
-  res.json({ success: true, lesson: LESSONS[idx] });
+router.put('/:id', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const key = String(req.params.id);
+    const b = req.body || {};
+    const patch = {
+      ...(b.title && { title: String(b.title).trim().slice(0, 200) }),
+      ...(b.category && { category: String(b.category).trim().slice(0, 80) }),
+      ...(b.level && { level: String(b.level).trim().slice(0, 60) }),
+      ...(b.readTime && { readTime: String(b.readTime).trim().slice(0, 40) }),
+      ...(b.summary && { summary: String(b.summary).trim().slice(0, 600) }),
+      ...(b.content && { content: String(b.content).trim() }),
+      ...(Array.isArray(b.quiz) && { quiz: b.quiz }),
+      ...(b.labId !== undefined && { labId: String(b.labId).trim().slice(0, 100) })
+    };
+    if (dbReady()) {
+      const doc = await Lesson.findOneAndUpdate({ $or: [{ id: key }, { slug: key }] }, { $set: patch }, { new: true }).lean();
+      if (!doc) return res.status(404).json({ error: 'Lesson not found' });
+      return res.json({ success: true, lesson: doc });
+    }
+    const idx = LESSONS.findIndex(l => l.id === key || l.slug === key);
+    if (idx === -1) return res.status(404).json({ error: 'Lesson not found' });
+    LESSONS[idx] = { ...LESSONS[idx], ...patch };
+    res.json({ success: true, lesson: LESSONS[idx], ephemeral: true });
+  } catch (e) { next(e); }
 });
 
 // DELETE /api/learn/:id - Delete lesson
-router.delete('/:id', auth, isStaffReq, (req, res) => {
-  const idx = LESSONS.findIndex(l => l.id === req.params.id || l.slug === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'Lesson not found' });
-  const removed = LESSONS.splice(idx, 1);
-  res.json({ success: true, deleted: removed[0].id });
+router.delete('/:id', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const key = String(req.params.id);
+    if (dbReady()) {
+      const doc = await Lesson.findOneAndDelete({ $or: [{ id: key }, { slug: key }] }).lean();
+      if (!doc) return res.status(404).json({ error: 'Lesson not found' });
+      return res.json({ success: true, deleted: doc.id });
+    }
+    const idx = LESSONS.findIndex(l => l.id === key || l.slug === key);
+    if (idx === -1) return res.status(404).json({ error: 'Lesson not found' });
+    const removed = LESSONS.splice(idx, 1);
+    res.json({ success: true, deleted: removed[0].id, ephemeral: true });
+  } catch (e) { next(e); }
 });
 
 module.exports = router;
 module.exports.LESSONS = LESSONS;
+module.exports.seed = seed;

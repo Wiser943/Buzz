@@ -53,7 +53,7 @@
 (() => {
   'use strict';
   const $ = s => document.querySelector(s), isDesk = () => matchMedia('(min-width:901px)').matches;
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const authed = () => document.body.classList.contains('authed');
 
   /* Latest News replaces "Trending now" in the desktop sidebar */

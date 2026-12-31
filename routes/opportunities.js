@@ -54,11 +54,26 @@ router.post('/:id/apply', auth, validId, rateLimit({ max: 20, by: 'user' }), asy
     if (String(o.poster) === String(req.user._id)) return res.status(400).json({ error: 'You cannot apply to your own listing.' });
     if (o.deadline && o.deadline < new Date()) return res.status(400).json({ error: 'The deadline has passed.' });
     const message = String(req.body?.message || '').trim(); if (message.length < 10 || message.length > 1000) return res.status(400).json({ error: 'Write 10–1000 characters about yourself.' });
-    try { await Application.create({ opportunity: o._id, applicant: req.user._id, message, contact: String(req.body?.contact || '').trim().slice(0, 120) }); }
+    const ticketCode = 'BZ-' + require('crypto').randomBytes(4).toString('hex').toUpperCase();
+    try { await Application.create({ opportunity: o._id, applicant: req.user._id, message, contact: String(req.body?.contact || '').trim().slice(0, 120), ticketCode }); }
     catch (e) { if (e.code === 11000) return res.status(409).json({ error: 'You already applied.' }); throw e; }
     await Opportunity.updateOne({ _id: o._id }, { $inc: { applicationsCount: 1 } });
     await notify(o.poster, { type: 'opportunity', actor: req.user._id, text: `New application for “${o.title.slice(0, 60)}”` });
-    res.status(201).json({ ok: true });
+    res.status(201).json({ ok: true, ticketCode });
+  } catch (e) { next(e); }
+});
+router.post('/:id/checkin', auth, validId, async (req, res, next) => {
+  try {
+    const o = await Opportunity.findOne({ _id: req.params.id, poster: req.user._id });
+    if (!o) return res.status(404).json({ error: 'Opportunity not found.' });
+    const code = String(req.body?.ticketCode || '').trim().toUpperCase();
+    if (!/^BZ-[A-F0-9]{8}$/.test(code)) return res.status(400).json({ error: 'Invalid ticket code format.' });
+    const appDoc = await Application.findOne({ opportunity: o._id, ticketCode: code }).populate('applicant', U);
+    if (!appDoc) return res.status(404).json({ error: 'Ticket not found for this opportunity.' });
+    if (appDoc.checkedInAt) return res.json({ ok: true, alreadyCheckedIn: true, checkedInAt: appDoc.checkedInAt, applicant: appDoc.applicant });
+    appDoc.checkedInAt = new Date();
+    await appDoc.save();
+    res.json({ ok: true, alreadyCheckedIn: false, checkedInAt: appDoc.checkedInAt, applicant: appDoc.applicant });
   } catch (e) { next(e); }
 });
 router.get('/:id/applications', auth, validId, async (req, res, next) => {

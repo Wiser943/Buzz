@@ -86,6 +86,56 @@ router.post('/endorse/:username', auth, async (req, res, next) => { try {
   res.json({ on: !has });
 } catch (e) { next(e); } });
 
+// Structured Athlete CV & Scout Discovery
+const escRe = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+router.post('/athlete', auth, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const highlightUrl = String(b.highlightUrl || '').trim();
+    if (highlightUrl && !/^https:\/\/[^\s"'<>]{1,300}$/.test(highlightUrl)) {
+      return res.status(400).json({ error: 'Highlight link must start with https://' });
+    }
+    const heightCm = b.heightCm ? Math.min(Math.max(Number(b.heightCm), 100), 250) : null;
+    const birthYear = b.birthYear ? Math.min(Math.max(Number(b.birthYear), 1960), new Date().getFullYear() - 8) : null;
+    const preferredFoot = ['left', 'right', 'both'].includes(b.preferredFoot) ? b.preferredFoot : '';
+    const athlete = {
+      sport: String(b.sport || '').trim().slice(0, 40),
+      position: String(b.position || '').trim().slice(0, 40),
+      heightCm: Number.isFinite(heightCm) ? Math.round(heightCm) : null,
+      preferredFoot,
+      club: String(b.club || '').trim().slice(0, 80),
+      location: String(b.location || '').trim().slice(0, 80),
+      birthYear: Number.isFinite(birthYear) ? Math.round(birthYear) : null,
+      highlightUrl,
+      availableForTrials: b.availableForTrials === true
+    };
+    await Extra.updateOne({ user: req.user._id }, { $set: { athlete } }, { upsert: true });
+    res.json({ ok: true, athlete });
+  } catch (e) { next(e); }
+});
+
+router.get('/athletes', optionalAuth, async (req, res, next) => {
+  try {
+    const q = { 'athlete.sport': { $exists: true, $ne: '' } };
+    if (req.query.sport) q['athlete.sport'] = new RegExp(`^${escRe(String(req.query.sport).slice(0, 40))}$`, 'i');
+    if (req.query.position) q['athlete.position'] = new RegExp(escRe(String(req.query.position).slice(0, 40)), 'i');
+    if (req.query.location) q['athlete.location'] = new RegExp(escRe(String(req.query.location).slice(0, 60)), 'i');
+    if (req.query.available === '1' || req.query.available === 'true') q['athlete.availableForTrials'] = true;
+    if (req.user?._id) {
+      const blocks = await Block.find({ $or: [{ blocker: req.user._id }, { blocked: req.user._id }] }).lean();
+      const exclude = blocks.map(b => String(b.blocker) === String(req.user._id) ? b.blocked : b.blocker);
+      if (exclude.length) q.user = { $nin: exclude };
+    }
+    const rows = await Extra.find(q).limit(60).populate('user', 'username displayName avatarUrl isVerified status').lean();
+    const athletes = rows.filter(r => r.user && (r.user.status || 'active') === 'active').map(r => ({
+      user: { username: r.user.username, displayName: r.user.displayName, avatarUrl: r.user.avatarUrl, isVerified: !!r.user.isVerified },
+      athlete: r.athlete,
+      endorsements: (r.endorse || []).length
+    }));
+    res.json({ athletes });
+  } catch (e) { next(e); }
+});
+
 router.get('/:username', optionalAuth, async (req, res, next) => { try {
   const u = await User.findOne({ username: String(req.params.username).toLowerCase() }).select('settings.privacy createdAt');
   if (!u) return res.status(404).json({ error: 'Profile not found.' });

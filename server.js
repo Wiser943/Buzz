@@ -1,14 +1,13 @@
-// AdSense defaults (override with ADSENSE_CLIENT / ADSENSE_SLOT in Render)
-process.env.ADSENSE_CLIENT = process.env.ADSENSE_CLIENT || 'ca-pub-5905167884273884';
-process.env.ADSENSE_SLOT = process.env.ADSENSE_SLOT || '6455993369';
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const { connectDatabase } = require('./config/database');
+const securityHeaders = require('./middleware/securityHeaders');
 const app = express();
 const PORT = process.env.PORT || 3000;
 app.disable('x-powered-by');
 app.set('trust proxy', 1); // Render sits behind a proxy; needed for correct client IPs in rate limits
+app.use(securityHeaders);
 const payments = require('./routes/payments');
 app.post('/api/payments/webhook', payments.webhook); // raw body, must come before express.json()
 app.use(express.json({ limit: '1mb' }));
@@ -17,7 +16,12 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 if (process.env.UPLOAD_DIR) app.use('/uploads', express.static(process.env.UPLOAD_DIR));
 // icons are served from our own server (the old unpkg CDN link made /admin hang when the CDN was slow or blocked)
 app.use('/', require('./routes/site'));
-app.use(require('./services/gate').middleware);
+const gate = require('./services/gate');
+app.get('/api/features', async (_req, res) => {
+  const modApps = await gate.refresh();
+  res.json({ modApps, ai: !!process.env.GEMINI_API_KEY, payments: !!process.env.PAYSTACK_SECRET_KEY, liveSports: !!process.env.FOOTBALL_DATA_API_KEY, turnstile: !!process.env.TURNSTILE_SITE_KEY });
+});
+app.use(gate.middleware);
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'lucide', 'dist', 'umd'), { maxAge: '7d' }));
 app.get('/ads.txt', (_req, res) => {
   const c = require('./services/shell').adsenseClient();
@@ -83,8 +87,14 @@ app.get('/api/*', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 app.get('*', (req, res) => res.status(/\.[a-z0-9]{2,5}$/i.test(req.path) ? 404 : 200).type('html').send(require('./services/shell').indexHtml()));
 if (process.env.MONGODB_URI) {
   connectDatabase().then(async () => {
-    const emails = (process.env.ADMIN_EMAILS || 'wiser943,wisdomwise419@gmail.com').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
-    await require('./models/User').updateMany({ $or: [{ email: { $in: emails } }, { username: 'wiser943' }] }, { role: 'admin', isVerified: true });
+    const emails = (process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
+    if (emails.length) {
+      await require('./models/User').updateMany({ email: { $in: emails } }, { role: 'admin', isVerified: true });
+    }
+    await Promise.all([
+      require('./routes/learn').seed?.().catch(e => console.error('[learn seed]', e.message)),
+      require('./routes/labs').seed?.().catch(e => console.error('[labs seed]', e.message))
+    ]);
     const ps = require('./services/paystack.service');
     setInterval(() => { require('./services/bot').dailyFixtures().catch(e => console.error('[bot]', e.message)); require('./services/levels').sweep().catch(() => {}); require('./services/communityRewards').sweep().catch(() => {}); }, 30 * 60e3).unref();
     const fx = require('./services/fixtures'); setTimeout(() => fx.sync(true), 8000).unref(); setInterval(() => fx.sync(), 30 * 60e3).unref();

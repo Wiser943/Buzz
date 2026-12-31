@@ -1,8 +1,12 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const allow = require('../middleware/role');
-const isStaffReq = (req, res, next) => (req.user?.role === 'admin' || req.user?.role === 'moderator' || req.user?.username === 'wiser943') ? next() : allow('moderator', 'admin')(req, res, next);
+const Lab = require('../models/Lab');
+const isStaffReq = allow('moderator', 'admin');
+const escRe = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const dbReady = () => mongoose.connection.readyState === 1;
 
 const LABS = [
   {
@@ -79,74 +83,123 @@ const LABS = [
   }
 ];
 
+async function seed() {
+  if (!dbReady()) return 0;
+  let inserted = 0;
+  for (const item of LABS) {
+    const r = await Lab.updateOne({ id: item.id }, { $setOnInsert: item }, { upsert: true });
+    if (r.upsertedCount) inserted++;
+  }
+  return inserted;
+}
+
 // GET /api/labs - list all labs
-router.get('/', (req, res) => {
-  const { category, q } = req.query;
-  let results = [...LABS];
-  if (category && category !== 'All') {
-    results = results.filter(l => l.category.toLowerCase() === category.toLowerCase());
-  }
-  if (q && q.trim()) {
-    const term = q.trim().toLowerCase();
-    results = results.filter(l =>
-      l.title.toLowerCase().includes(term) ||
-      l.description.toLowerCase().includes(term) ||
-      l.concepts.some(c => c.toLowerCase().includes(term))
-    );
-  }
-  res.json({ total: results.length, labs: results });
+router.get('/', async (req, res, next) => {
+  try {
+    const { category, q } = req.query;
+    if (dbReady()) {
+      const filter = {};
+      if (category && category !== 'All') filter.category = new RegExp(`^${escRe(category)}$`, 'i');
+      if (q && String(q).trim()) {
+        const re = new RegExp(escRe(String(q).trim().slice(0, 80)), 'i');
+        filter.$or = [{ title: re }, { description: re }, { concepts: re }];
+      }
+      const docs = await Lab.find(filter).sort({ createdAt: 1 }).lean();
+      if (docs.length || (await Lab.estimatedDocumentCount()) > 0) {
+        return res.json({ total: docs.length, labs: docs });
+      }
+    }
+    let results = [...LABS];
+    if (category && category !== 'All') results = results.filter(l => l.category.toLowerCase() === String(category).toLowerCase());
+    if (q && String(q).trim()) {
+      const term = String(q).trim().toLowerCase();
+      results = results.filter(l => l.title.toLowerCase().includes(term) || l.description.toLowerCase().includes(term) || l.concepts.some(c => c.toLowerCase().includes(term)));
+    }
+    res.json({ total: results.length, labs: results });
+  } catch (e) { next(e); }
 });
 
 // GET /api/labs/:id - single lab
-router.get('/:id', (req, res) => {
-  const lab = LABS.find(l => l.id === req.params.id || l.slug === req.params.id);
-  if (!lab) return res.status(404).json({ error: 'Lab not found' });
-  res.json({ lab });
+router.get('/:id', async (req, res, next) => {
+  try {
+    const key = String(req.params.id);
+    if (dbReady()) {
+      const doc = await Lab.findOne({ $or: [{ id: key }, { slug: key }] }).lean();
+      if (doc) return res.json({ lab: doc });
+      if ((await Lab.estimatedDocumentCount()) > 0) return res.status(404).json({ error: 'Lab not found' });
+    }
+    const lab = LABS.find(l => l.id === key || l.slug === key);
+    if (!lab) return res.status(404).json({ error: 'Lab not found' });
+    res.json({ lab });
+  } catch (e) { next(e); }
 });
 
 // POST /api/labs - add new lab
-router.post('/', auth, isStaffReq, (req, res) => {
-  const { title, category, description, concepts, difficulty, tag } = req.body || {};
-  if (!title || !description) return res.status(400).json({ error: 'Title and description required' });
-  const id = 'lab-' + Date.now();
-  const newLab = {
-    id,
-    slug: id,
-    title: title.trim(),
-    category: category || 'General Science',
-    icon: 'flask-conical',
-    tag: tag || 'Interactive Lab',
-    difficulty: difficulty || 'All Levels',
-    description: description.trim(),
-    concepts: Array.isArray(concepts) ? concepts : (concepts ? concepts.split(',').map(s=>s.trim()) : [])
-  };
-  LABS.push(newLab);
-  res.status(201).json({ success: true, lab: newLab });
+router.post('/', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const { title, category, description, concepts, difficulty, tag } = req.body || {};
+    if (!title || !description) return res.status(400).json({ error: 'Title and description required' });
+    const id = 'lab-' + Date.now();
+    const newLab = {
+      id,
+      slug: id,
+      title: String(title).trim().slice(0, 200),
+      category: String(category || 'General Science').trim().slice(0, 80),
+      icon: 'flask-conical',
+      tag: String(tag || 'Interactive Lab').trim().slice(0, 80),
+      difficulty: String(difficulty || 'All Levels').trim().slice(0, 60),
+      description: String(description).trim().slice(0, 1000),
+      concepts: Array.isArray(concepts) ? concepts.map(s => String(s).trim()).filter(Boolean) : (concepts ? String(concepts).split(',').map(s => s.trim()).filter(Boolean) : [])
+    };
+    if (dbReady()) {
+      const doc = await Lab.create(newLab);
+      return res.status(201).json({ success: true, lab: doc });
+    }
+    LABS.push(newLab);
+    res.status(201).json({ success: true, lab: newLab, ephemeral: true });
+  } catch (e) { next(e); }
 });
 
 // PATCH /api/labs/:id - update lab
-router.patch('/:id', auth, isStaffReq, (req, res) => {
-  const idx = LABS.findIndex(l => l.id === req.params.id || l.slug === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'Lab not found' });
-  const b = req.body || {};
-  LABS[idx] = {
-    ...LABS[idx],
-    ...(b.title && { title: b.title.trim() }),
-    ...(b.category && { category: b.category.trim() }),
-    ...(b.description && { description: b.description.trim() }),
-    ...(b.difficulty && { difficulty: b.difficulty.trim() }),
-    ...(b.concepts && { concepts: Array.isArray(b.concepts) ? b.concepts : b.concepts.split(',').map(s=>s.trim()) })
-  };
-  res.json({ success: true, lab: LABS[idx] });
+router.patch('/:id', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const key = String(req.params.id);
+    const b = req.body || {};
+    const patch = {
+      ...(b.title && { title: String(b.title).trim().slice(0, 200) }),
+      ...(b.category && { category: String(b.category).trim().slice(0, 80) }),
+      ...(b.description && { description: String(b.description).trim().slice(0, 1000) }),
+      ...(b.difficulty && { difficulty: String(b.difficulty).trim().slice(0, 60) }),
+      ...(b.concepts && { concepts: Array.isArray(b.concepts) ? b.concepts.map(s => String(s).trim()).filter(Boolean) : String(b.concepts).split(',').map(s => s.trim()).filter(Boolean) })
+    };
+    if (dbReady()) {
+      const doc = await Lab.findOneAndUpdate({ $or: [{ id: key }, { slug: key }] }, { $set: patch }, { new: true }).lean();
+      if (!doc) return res.status(404).json({ error: 'Lab not found' });
+      return res.json({ success: true, lab: doc });
+    }
+    const idx = LABS.findIndex(l => l.id === key || l.slug === key);
+    if (idx === -1) return res.status(404).json({ error: 'Lab not found' });
+    LABS[idx] = { ...LABS[idx], ...patch };
+    res.json({ success: true, lab: LABS[idx], ephemeral: true });
+  } catch (e) { next(e); }
 });
 
 // DELETE /api/labs/:id - remove lab
-router.delete('/:id', auth, isStaffReq, (req, res) => {
-  const idx = LABS.findIndex(l => l.id === req.params.id || l.slug === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'Lab not found' });
-  const removed = LABS.splice(idx, 1);
-  res.json({ success: true, deleted: removed[0].id });
+router.delete('/:id', auth, isStaffReq, async (req, res, next) => {
+  try {
+    const key = String(req.params.id);
+    if (dbReady()) {
+      const doc = await Lab.findOneAndDelete({ $or: [{ id: key }, { slug: key }] }).lean();
+      if (!doc) return res.status(404).json({ error: 'Lab not found' });
+      return res.json({ success: true, deleted: doc.id });
+    }
+    const idx = LABS.findIndex(l => l.id === key || l.slug === key);
+    if (idx === -1) return res.status(404).json({ error: 'Lab not found' });
+    const removed = LABS.splice(idx, 1);
+    res.json({ success: true, deleted: removed[0].id, ephemeral: true });
+  } catch (e) { next(e); }
 });
 
 module.exports = router;
 module.exports.LABS = LABS;
+module.exports.seed = seed;

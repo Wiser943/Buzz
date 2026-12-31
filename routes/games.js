@@ -8,10 +8,20 @@ const User = require('../models/User');
 router.use(auth);
 const CAP = () => Math.max(1, Number(process.env.GAME_DAILY_CAP) || 15);
 const day = () => Math.floor(Date.now() / 864e5);
-const sessions = new Map();               // id -> session (in memory; fine for one server instance)
-setInterval(() => { const now = Date.now(); for (const [k, v] of sessions) if (v.exp < now) sessions.delete(k); }, 60000).unref();
-const mk = (user, game, extra) => { for (const [k, v] of sessions) if (v.user === String(user) && v.game === game) sessions.delete(k); const id = crypto.randomBytes(12).toString('hex'); sessions.set(id, { user: String(user), game, exp: Date.now() + 15 * 60e3, score: 0, step: 0, ...extra }); return id; };
-const get = (req, game) => { const s = sessions.get(req.params.id); return s && s.user === String(req.user._id) && s.game === game ? s : null; };
+const { MemoryStore } = require('../services/store');
+const SESSION_TTL = 15 * 60e3;
+const sessions = new MemoryStore({ sweepMs: 60000 });
+const pvpRooms = new MemoryStore({ sweepMs: 60000 });
+const mk = (user, game, extra) => {
+  for (const [k, v] of sessions.entries()) if (v.user === String(user) && v.game === game) sessions.del(k);
+  const id = crypto.randomBytes(12).toString('hex');
+  sessions.set(id, { user: String(user), game, score: 0, step: 0, ...extra }, SESSION_TTL);
+  return id;
+};
+const get = (req, game) => {
+  const s = sessions.get(req.params.id);
+  return s && s.user === String(req.user._id) && s.game === game ? s : null;
+};
 async function award(userId, pts) {
   const u = await User.findById(userId).select('gameDaily gamePoints');
   const used = u.gameDaily?.day === day() ? (u.gameDaily.points || 0) : 0, give = Math.max(0, Math.min(pts, CAP() - used));
@@ -39,7 +49,7 @@ router.post('/penalty/:id/kick', async (req, res, next) => {
     const result = off ? 'miss' : keeper === dir ? 'saved' : 'goal';
     s.step++; if (result === 'goal') s.score++;
     const done = s.step >= 5, out = { result, keeper, kick: s.step, score: s.score, done };
-    if (done) { sessions.delete(req.params.id); Object.assign(out, await award(req.user._id, s.score)); }
+    if (done) { sessions.del(req.params.id); Object.assign(out, await award(req.user._id, s.score)); }
     res.json(out);
   } catch (e) { next(e); }
 });
@@ -97,8 +107,105 @@ router.post('/quiz/:id/answer', async (req, res, next) => {
     if (s.answered.includes(i)) return res.status(400).json({ error: 'Already answered.' });
     s.answered.push(i); const correct = choice === s.qs[i].answer; if (correct) s.score++;
     const done = s.answered.length >= s.qs.length, out = { correct, answer: s.qs[i].answer, score: s.score, done };
-    if (done) { sessions.delete(req.params.id); Object.assign(out, await award(req.user._id, s.score)); }
+    if (done) { sessions.del(req.params.id); Object.assign(out, await award(req.user._id, s.score)); }
     res.json(out);
   } catch (e) { next(e); }
 });
+
+// ---- 1v1 PvP Penalty Challenge: share a 6-character code, take turns shooting & diving ----
+const PVP_ROUNDS = 5;
+function publicRoom(room, viewerId) {
+  const isHost = room.host.id === viewerId;
+  const isGuest = room.guest?.id === viewerId;
+  const me = isHost ? 'host' : isGuest ? 'guest' : null;
+  const myMoveSubmitted = me ? !!room.pendingMoves[me] : false;
+  return {
+    code: room.code,
+    status: room.status,
+    round: room.round,
+    maxRounds: PVP_ROUNDS,
+    shooter: room.shooter,
+    host: { username: room.host.username, score: room.scores.host },
+    guest: room.guest ? { username: room.guest.username, score: room.scores.guest } : null,
+    myRole: me,
+    myMoveSubmitted,
+    history: room.history,
+    winner: room.winner
+  };
+}
+
+router.post('/pvp/penalty', rateLimit({ windowMs: 3600e3, max: 20, by: 'user' }), (req, res) => {
+  let code;
+  do { code = crypto.randomBytes(3).toString('hex').toUpperCase(); } while (pvpRooms.get(code));
+  const room = {
+    code,
+    status: 'waiting',
+    round: 1,
+    shooter: 'host',
+    host: { id: String(req.user._id), username: req.user.username },
+    guest: null,
+    scores: { host: 0, guest: 0 },
+    pendingMoves: {},
+    history: [],
+    winner: null
+  };
+  pvpRooms.set(code, room, 30 * 60e3);
+  res.status(201).json({ room: publicRoom(room, String(req.user._id)) });
+});
+
+router.post('/pvp/penalty/:code/join', (req, res) => {
+  const code = String(req.params.code || '').toUpperCase();
+  const room = pvpRooms.get(code);
+  if (!room) return res.status(404).json({ error: 'Challenge room not found or expired.' });
+  const uid = String(req.user._id);
+  if (room.host.id === uid) return res.json({ room: publicRoom(room, uid) });
+  if (room.guest && room.guest.id !== uid) return res.status(409).json({ error: 'This challenge already has two players.' });
+  room.guest = { id: uid, username: req.user.username };
+  room.status = 'active';
+  pvpRooms.set(code, room, 30 * 60e3);
+  res.json({ room: publicRoom(room, uid) });
+});
+
+router.get('/pvp/penalty/:code', (req, res) => {
+  const room = pvpRooms.get(String(req.params.code || '').toUpperCase());
+  if (!room) return res.status(404).json({ error: 'Challenge room not found or expired.' });
+  res.json({ room: publicRoom(room, String(req.user._id)) });
+});
+
+router.post('/pvp/penalty/:code/move', async (req, res, next) => {
+  try {
+    const code = String(req.params.code || '').toUpperCase();
+    const room = pvpRooms.get(code);
+    if (!room) return res.status(404).json({ error: 'Challenge room not found or expired.' });
+    if (room.status !== 'active') return res.status(400).json({ error: room.status === 'waiting' ? 'Waiting for an opponent to join.' : 'This match is over.' });
+    const uid = String(req.user._id);
+    const role = room.host.id === uid ? 'host' : room.guest?.id === uid ? 'guest' : null;
+    if (!role) return res.status(403).json({ error: 'You are not in this challenge.' });
+    const dir = String(req.body?.dir || '');
+    if (!DIRS.includes(dir)) return res.status(400).json({ error: 'Pick left, center, or right.' });
+    room.pendingMoves[role] = dir;
+    if (room.pendingMoves.host && room.pendingMoves.guest) {
+      const shooterRole = room.shooter;
+      const keeperRole = shooterRole === 'host' ? 'guest' : 'host';
+      const shot = room.pendingMoves[shooterRole];
+      const dive = room.pendingMoves[keeperRole];
+      const outcome = shot === dive ? 'saved' : 'goal';
+      if (outcome === 'goal') room.scores[shooterRole]++;
+      room.history.push({ round: room.round, shooter: shooterRole, shot, dive, outcome });
+      room.pendingMoves = {};
+      if (room.history.length >= PVP_ROUNDS * 2) {
+        room.status = 'finished';
+        room.winner = room.scores.host > room.scores.guest ? room.host.username : room.scores.guest > room.scores.host ? room.guest.username : 'draw';
+      } else {
+        room.shooter = keeperRole;
+        if (room.history.length % 2 === 0) room.round++;
+      }
+    }
+    pvpRooms.set(code, room, 30 * 60e3);
+    res.json({ room: publicRoom(room, uid) });
+  } catch (e) { next(e); }
+});
+
 module.exports = router;
+module.exports.pvpRooms = pvpRooms;
+module.exports.sessions = sessions;

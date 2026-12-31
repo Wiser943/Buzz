@@ -44,7 +44,7 @@
     return d;
   }
 
-  const isStaff = u => !!u && (['admin', 'moderator'].includes(u.role) || u.username === 'wiser943');
+  const isStaff = u => !!u && ['admin', 'moderator'].includes(u.role);
 
   async function init() {
     if (token()) {

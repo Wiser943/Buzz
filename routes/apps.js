@@ -63,7 +63,6 @@ const memoryApps = [
 ];
 
 function isStaffReq(req, res, next) {
-  if (req.user?.role === 'admin' || req.user?.role === 'moderator' || req.user?.username === 'wiser943') return next();
   return allow('moderator', 'admin')(req, res, next);
 }
 

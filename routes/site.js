@@ -15,9 +15,11 @@ pages.SLUGS.forEach(s => router.get('/' + s, (req, res) => res.type('html').send
 router.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${origin(req)}/sitemap.xml\n`));
 
 router.get('/sitemap.xml', async (req, res) => {
-  const o = origin(req), urls = ['/', '/apps', '/sports', '/learn', '/labs', ...pages.SLUGS.map(s => '/' + s)].map(p => ({ loc: o + p }));
+  const modAppsOn = await require('../services/gate').refresh();
+  const o = origin(req), paths = ['/', '/sports', '/learn', '/labs', ...(modAppsOn ? ['/apps'] : []), ...pages.SLUGS.map(s => '/' + s)];
+  const urls = paths.map(p => ({ loc: o + p }));
   try {
-    if (mongoose.connection.readyState === 1) {
+    if (modAppsOn && mongoose.connection.readyState === 1) {
       const apps = await ModApp.find({ status: 'published' }).select('slug updatedAt').sort({ updatedAt: -1 }).limit(2000).lean();
       apps.forEach(a => urls.push({ loc: `${o}/apps/${encodeURIComponent(a.slug)}`, last: a.updatedAt }));
     }

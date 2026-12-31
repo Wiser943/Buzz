@@ -20,11 +20,20 @@ async function award(userId, t, key) {
 router.get('/reviews', allow('admin'), async (_q, res, next) => { try { res.json({ items: await R.find({ status: 'pending' }).populate('user', 'username').populate('task', 'title').limit(50) }); } catch (e) { next(e); } });
 router.post('/reviews/:id', allow('admin'), async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid review id.' });
     const x = await R.findOne({ _id: req.params.id, status: 'pending' });
     if (!x) return res.status(404).json({ error: 'Already handled.' });
-    if (req.body.ok) await award(x.user, await Task.findById(x.task), x.periodKey);
-    x.status = req.body.ok ? 'approve' : 'reject'; x.proof = ''; await x.save(); res.json({ ok: true });
-  } catch (e) { res.status(400).json({ error: e.message }); }
+    if (req.body?.ok) {
+      const task = await Task.findById(x.task);
+      if (!task) return res.status(404).json({ error: 'The task no longer exists.' });
+      await award(x.user, task, x.periodKey);
+    }
+    x.status = req.body?.ok ? 'approve' : 'reject'; x.proof = ''; await x.save(); res.json({ ok: true });
+  } catch (e) {
+    if (e.code === 11000) return res.status(409).json({ error: 'This task was already claimed.' });
+    if (e.code === 'SOLD') return res.status(410).json({ error: e.message });
+    res.status(400).json({ error: e.message });
+  }
 });
 
 router.get('/', async (req, res, next) => {

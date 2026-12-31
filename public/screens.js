@@ -389,8 +389,9 @@ const bustFor = (u, m) => {
   if (p.startsWith('/api/account/pro')) return bustCache('dashboard', 'profile');
   if (p.startsWith('/api/ads') || p.startsWith('/api/payments')) bustCache('ads', 'profile', 'points');
 };
-const _nativeFetch = window.fetch.bind(window);
-window.fetch = (u, o) => { try { const m = String(o?.method || 'GET').toUpperCase(); if (m !== 'GET') bustFor(String(u), m); } catch (_) { } return _nativeFetch(u, o); };
+if (typeof window.bzFetchHook === 'function') {
+  window.bzFetchHook({ before: (u, o) => { const m = String(o?.method || 'GET').toUpperCase(); if (m !== 'GET') bustFor(String(u), m); } });
+}
 const markNav = view => document.querySelectorAll('.nav-item,.tab-item').forEach(b => b.classList.toggle('active', b.dataset.view === (view === 'points' || view === 'profileEdit' ? 'profile' : view)));
 render = function (view, arg) {
   closeSheets();

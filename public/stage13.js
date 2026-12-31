@@ -24,11 +24,27 @@ function browserNotify(title, body) {
   if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
   navigator.serviceWorker?.ready.then(r => r.showNotification(title, { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: 'buzzer' })).catch(() => {});
 }
-function connectStream() {
-  const t = token(); if (t === esToken) return; esToken = t; if (es) { es.close(); es = null; } if (!t || !window.EventSource) return;
-  es = new EventSource('/api/stream?token=' + encodeURIComponent(t));
-  es.addEventListener('notification', e => { const d = JSON.parse(e.data); updateBadges(); if (currentView === 'notifications') render('notifications'); else if (!document.hidden && d.text) notify(d.text.slice(0, 90)); browserNotify('Buzzer', d.text || 'New activity'); });
-  es.addEventListener('message', e => { const d = JSON.parse(e.data); updateBadges(); if (currentView === 'chat' && window.__chat === d.from) window.__chatPull?.(); else { if (!document.hidden && !d.muted) notify('@' + d.from + ': ' + d.text); browserNotify('@' + d.from, d.text); } });
+let esConnecting = false;
+async function connectStream() {
+  const t = token();
+  if (t === esToken) return;
+  if (!t || !window.EventSource) { esToken = t; if (es) { es.close(); es = null; } return; }
+  if (esConnecting) return;
+  esConnecting = true;
+  try {
+    const r = await fetch('/api/stream/ticket', { method: 'POST', headers: { Authorization: 'Bearer ' + t } });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d?.ticket || token() !== t) return;
+    if (es) { es.close(); es = null; }
+    esToken = t;
+    es = new EventSource('/api/stream?ticket=' + encodeURIComponent(d.ticket));
+    es.addEventListener('notification', e => { const msg = JSON.parse(e.data); updateBadges(); if (currentView === 'notifications') render('notifications'); else if (!document.hidden && msg.text) notify(msg.text.slice(0, 90)); browserNotify('Buzzer', msg.text || 'New activity'); });
+    es.addEventListener('message', e => { const msg = JSON.parse(e.data); updateBadges(); if (currentView === 'chat' && window.__chat === msg.from) window.__chatPull?.(); else { if (!document.hidden && !msg.muted) notify('@' + msg.from + ': ' + msg.text); browserNotify('@' + msg.from, msg.text); } });
+    es.onerror = () => { if (es && es.readyState === EventSource.CLOSED) { es.close(); es = null; esToken = null; } };
+  } catch (_) {} finally {
+    esConnecting = false;
+  }
 }
 setInterval(connectStream, 4000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

